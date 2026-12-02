@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## [4.0.1] - 2026-12-02
 
-No unreleased changes.
+### Fixed
+
+- The npm package ships the stylesheet without empty TypeScript declarations for it.
 
 ## [4.0.0] - 2026-11-15
 

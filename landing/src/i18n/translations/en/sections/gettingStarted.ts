@@ -69,8 +69,8 @@ export default {
     cdn: {
       filename: 'index.html',
       language: 'html',
-      code: `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.0/dist/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.0/dist/browser/ticker.global.js"></script>`,
+      code: `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.1/dist/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.1/dist/browser/ticker.global.js"></script>`,
     },
     markup: {
       filename: 'index.html',

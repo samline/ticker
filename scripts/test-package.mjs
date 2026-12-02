@@ -56,6 +56,9 @@ const [packed] = JSON.parse(
   })
 )
 const packedPaths = new Set(packed.files.map(file => file.path))
+for (const file of ['dist/style.d.ts', 'dist/style.d.cts']) {
+  assert.ok(!packedPaths.has(file), `Unexpected stylesheet declaration: ${file}`)
+}
 for (const file of [...requiredFiles, 'package.json', 'README.md', 'LICENSE.md', 'CHANGELOG.md']) {
   assert.ok(packedPaths.has(file), `Missing published file: ${file}`)
 }
