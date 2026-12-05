@@ -98,7 +98,7 @@
     "url": "https://github.com/samline/ticker/issues"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "^24.13.5",
     "@vitest/coverage-v8": "^5.1.0",
     "esbuild": "^0.28.2",
