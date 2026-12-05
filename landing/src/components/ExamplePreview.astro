@@ -584,7 +584,7 @@ const directions = vertical ? (['up', 'down'] as const) : (['left', 'right'] as 
     font: inherit;
     color: var(--color-text);
     background: var(--color-bg-soft);
-    border: 0.0625rem solid var(--color-border);
+    border: 0.0625rem solid var(--color-field-border);
     border-radius: var(--radius-control);
   }
   .item-choice select:focus-visible {
@@ -607,5 +607,24 @@ const directions = vertical ? (['up', 'down'] as const) : (['left', 'right'] as 
   }
   .update-status:empty {
     display: none;
+  }
+  .item-choice select {
+    appearance: none;
+    padding-inline-end: 2.75rem;
+    background-image:
+      linear-gradient(45deg, transparent calc(50% - 0.0625rem), currentColor calc(50% - 0.0625rem) calc(50% + 0.0625rem), transparent calc(50% + 0.0625rem)),
+      linear-gradient(135deg, transparent calc(50% - 0.0625rem), currentColor calc(50% - 0.0625rem) calc(50% + 0.0625rem), transparent calc(50% + 0.0625rem));
+    background-position:
+      right 1.375rem center,
+      right 1rem center;
+    background-size: 0.375rem 0.375rem;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+  /* Forced colors drop background images: keep the native arrow there. */
+  @media (forced-colors: active) {
+    .item-choice select {
+      appearance: auto;
+    }
   }
 </style>

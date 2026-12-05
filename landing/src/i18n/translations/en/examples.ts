@@ -126,7 +126,7 @@ export default {
       kind: 'news',
       title: 'News and updates',
       description:
-        'Share releases, notices and useful links in a moving news strip. Visitors can follow the original links without tabbing through repeated copies.',
+        'Hover or focus a link to pause the strip, then follow it. Share releases, notices and useful links in a moving news strip. Visitors can follow the original links without tabbing through repeated copies.',
       docsPath: 'guides/accessibility/',
       docsLabel: 'Read about links and clone accessibility',
       note: 'Hover or focus a link to pause. The pause button works independently of pointer hover.',
@@ -186,7 +186,7 @@ export default {
       kind: 'rows',
       title: 'Two rows, two directions',
       description:
-        'Pair two strips moving in opposite directions, each at its own pace. In the preview, you can pause either row without stopping the other.',
+        'Press Pause animation under either row to stop only that row. Pair two strips moving in opposite directions, each at its own pace.',
       docsPath: 'guides/lifecycle/',
       docsLabel: 'Understand controller ownership and cleanup',
       note: 'Each row is a separate instance. They share content styling, not runtime state. The standalone example includes a combined pause control.',
@@ -220,7 +220,7 @@ export default {
       kind: 'dynamic',
       title: 'A feed that grows',
       description:
-        'Add or remove announcements while the feed keeps a constant 40 pixels per second. Try removing the first, last or selected item, or choose its current position; the original content and its visual copies stay in sync.',
+        'Press Add an update, Remove first or Remove last, or choose an item in Choose an item or a position in Choose a position and remove it. The feed keeps a constant 40 pixels per second; the original content and its visual copies stay in sync.',
       docsPath: 'guides/lifecycle/#update-versus-refresh',
       docsLabel: 'Learn when to update() or refresh()',
       note: 'Each item has a stable data-example-item key. Choose an item to remove it by that key, or choose its current position (1 is the first item; JavaScript indexes start at 0). The application edits originals and calls refresh() to synchronize copies. Pixel speed stays steady.',
@@ -244,7 +244,7 @@ export default {
       kind: 'controls',
       title: 'Speed and direction',
       description:
-        'Find a pace that suits your content, then try the opposite direction. A shorter loop moves faster; your content stays in place while the settings change.',
+        'Move Loop duration, then press Left or Right to change direction. A shorter loop moves faster; your content stays in place while the settings change.',
       docsPath: 'reference/api/update/',
       docsLabel: 'See the update() contract',
       note: 'A shorter duration moves faster. Focus inside the preview pauses motion so controls and content stay usable.',
@@ -269,7 +269,7 @@ export default {
       kind: 'news',
       title: 'Read at your own pace',
       description:
-        'Start paused. Use Previous, Next, the position rail or a pointer gesture to explore a repeating sequence. Press Play, then drag: playback resumes after release when hover and focus pauses clear. Smooth arrow steps and the rail preserve your current playback choice, including a manual pause.',
+        'Start paused. Press Previous items or Next items, use the position rail or a pointer gesture to explore a repeating sequence. Press Play animation, then drag: playback resumes after release when hover and focus pauses clear. Smooth arrow steps and the rail preserve your current playback choice, including a manual pause.',
       docsPath: 'reference/api/controller/#manual-navigation',
       docsLabel: 'Read the manual navigation contract',
       note: 'Arrow buttons reveal one incoming element over 300 ms, including a partially hidden element, and respect reduced motion. Set itemsPerStep in the copied code to request more; motion stops before the first incoming element leaves the opposite edge. Rapid same-direction clicks add steps; reversing starts from the visible position. With playback enabled, resumeDelay: 1500 holds the destination for 1.5 seconds after movement; each new arrow command replaces the wait. Manual pause stays paused. This option requires 2.5.0. The rail represents one repeated sequence and wraps at its end. Drag horizontally; vertical page scrolling stays available.',
@@ -291,7 +291,7 @@ export default {
       kind: 'news',
       title: 'Vertical news',
       description:
-        'A scrolling resource feed with illustrated cards, useful links and descriptions. Each card keeps its own height while the column moves at 28 pixels per second.',
+        'Press Up or Down to change direction. A scrolling resource feed with illustrated cards, useful links and descriptions. Each card keeps its own height while the column moves at 28 pixels per second.',
       docsPath: 'reference/configuration/#vertical-and-writing-direction',
       docsLabel: 'Configure vertical movement',
       note: 'Illustrative technology marks, not product announcements or endorsements. Choose Up or Down to change movement. Hover or focus a link to read. Previous and Next smoothly reveal one incoming card at a time; use the rail or drag to browse freely.',
@@ -409,7 +409,7 @@ export default {
       kind: 'drag',
       title: 'Drag and choose what happens next',
       description:
-        'Requires 2.6.0 or later. Drag the moving strip with a mouse or touch and flick it: the strip keeps gliding after release, then stops. Switch Inertia off to compare with a plain drag. Turn Resume after drag on to continue playback once the glide ends, or off to leave the strip paused.',
+        'Requires 2.6.0 or later. Drag the moving strip and flick it: it keeps gliding after release, then stops. Press Inertia to compare with a plain drag, and press Resume after drag to continue playback once the glide ends, or press it again to leave the strip paused.',
       docsPath: 'reference/api/controller/#manual-navigation',
       docsLabel: 'Read about drag playback',
       note: 'With the option on, release and move the pointer away to clear hover pause. With it off, press Play before trying another drag. Changing the option does not start playback or clear a manual pause.',
@@ -437,7 +437,7 @@ export default {
       kind: 'featured-menu',
       title: 'Keep the selected item visible',
       description:
-        'Browse a category menu that is wider than its container. Your selection stays visible with its associated content while the other categories move behind it. Try another position, switch axes or drag the moving items.',
+        'Press a category button to select it; the selection stays visible while the other categories move behind it. Press Left, Center or Right to move it, press Horizontal or Vertical to switch axes, or drag the moving items.',
       docsPath: 'reference/configuration/#featured-items',
       docsLabel: 'Read the featured item contract',
       note: 'Requires version 2.4.0 or later. Every visible category button selects its original, including repeated copies. The selected category is fixed and never cloned. Drag the moving items; playback resumes after release. Hover does not pause this example; keyboard focus pauses it with a visible explanation. The fixed selection remains clickable. Category buttons update the content below without navigating away.',
@@ -484,7 +484,7 @@ export default {
       kind: 'logos',
       title: 'A principal brand at the center',
       description:
-        'Give a principal partner its own labeled card while the other logos move behind it. Move the featured card, switch to a vertical layout or drag the surrounding logos.',
+        'Press Left, Center or Right to move the featured card, press Horizontal or Vertical to switch layout, or drag the surrounding logos. The other logos move behind the principal partner.',
       docsPath: 'reference/configuration/#featured-items',
       docsLabel: 'Configure a fixed original item',
       note: 'Requires version 2.4.0 or later. The principal card stays fixed while you drag the moving logos. Playback resumes after release. Hover does not pause this example; keyboard focus still pauses it with a visible explanation. Only the first marked original is featured. Brand marks are illustrative and do not imply endorsement.',

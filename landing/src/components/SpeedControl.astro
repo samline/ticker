@@ -46,4 +46,8 @@ const t = i18n.controls.speed
   ticker-speed {
     display: block;
   }
+  /* A taller input gives a finger a 2.75rem hit area; the track keeps its look. */
+  ticker-speed :global(input[type='range']) {
+    height: 2.75rem;
+  }
 </style>

@@ -397,4 +397,8 @@ const i18n = getI18n(Astro)
     outline: 0.125rem solid var(--color-accent);
     outline-offset: 0.25rem;
   }
+  /* A taller input gives a finger a 2.75rem hit area; the track keeps its look. */
+  ticker-demo :global(input[type='range']) {
+    height: 2.75rem;
+  }
 </style>
