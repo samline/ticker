@@ -612,8 +612,18 @@ const directions = vertical ? (['up', 'down'] as const) : (['left', 'right'] as 
     appearance: none;
     padding-inline-end: 2.75rem;
     background-image:
-      linear-gradient(45deg, transparent calc(50% - 0.0625rem), currentColor calc(50% - 0.0625rem) calc(50% + 0.0625rem), transparent calc(50% + 0.0625rem)),
-      linear-gradient(135deg, transparent calc(50% - 0.0625rem), currentColor calc(50% - 0.0625rem) calc(50% + 0.0625rem), transparent calc(50% + 0.0625rem));
+      linear-gradient(
+        45deg,
+        transparent calc(50% - 0.0625rem),
+        currentColor calc(50% - 0.0625rem) calc(50% + 0.0625rem),
+        transparent calc(50% + 0.0625rem)
+      ),
+      linear-gradient(
+        135deg,
+        transparent calc(50% - 0.0625rem),
+        currentColor calc(50% - 0.0625rem) calc(50% + 0.0625rem),
+        transparent calc(50% + 0.0625rem)
+      );
     background-position:
       right 1.375rem center,
       right 1rem center;
