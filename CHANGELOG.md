@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## Unreleased
 
 ### Fixed
 
+- Resolve CommonJS imports to CommonJS declarations in TypeScript node16 and node18 modes.
 - Keep rapid item navigation aligned across loop boundaries and fractional measurements in Firefox.
 
 ## [4.0.1] - 2026-12-02
