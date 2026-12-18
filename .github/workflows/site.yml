@@ -17,18 +17,18 @@ concurrency:
 
 jobs:
   # Browser suites run on parallel runners: the landing examples spec (about
-  # half of the landing time), the rest of landing, and the combined docs suite.
-  # Chromium is installed without --with-deps: the runner already has its system
-  # libraries and apt only added fallback fonts, which once took ten minutes on a
-  # throttled mirror.
+  # half of the landing time), the rest of landing, and the combined docs suite,
+  # each in Chromium, Firefox and WebKit. Only the runner's browser is installed,
+  # with its system libraries (Firefox and WebKit need them).
   website:
-    name: website (${{ matrix.suite }})
+    name: website (${{ matrix.suite }}, ${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         suite: [examples, site, docs]
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -40,12 +40,12 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: pnpm install --frozen-lockfile
-      - if: matrix.suite == 'site'
+      - if: matrix.suite == 'site' && matrix.browser == 'chromium'
         run: pnpm audit
-      - if: matrix.suite == 'site'
+      - if: matrix.suite == 'site' && matrix.browser == 'chromium'
         name: Verify package exports and contents
         run: bun run build && bun run test:package
-      - if: matrix.suite == 'site'
+      - if: matrix.suite == 'site' && matrix.browser == 'chromium'
         name: Check both apps and their formatting
         run: |
           bun run landing:check
@@ -54,9 +54,9 @@ jobs:
           bun run --cwd docs format:check
       - name: Build site and verify links
         run: bun run site:build
-      - run: pnpm --dir landing exec playwright install chromium
-        timeout-minutes: 5
+      - run: pnpm --dir landing exec playwright install --with-deps ${{ matrix.browser }}
+        timeout-minutes: 10
       - if: matrix.suite != 'docs'
-        run: bun run --cwd landing test:browser -- --project=${{ matrix.suite }}
+        run: bun run --cwd landing test:browser -- --project=${{ matrix.suite }}-${{ matrix.browser }}
       - if: matrix.suite == 'docs'
-        run: bun run site:test:browser
+        run: bun run --cwd docs test:combined -- --project=${{ matrix.browser }}
