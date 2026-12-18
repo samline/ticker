@@ -65,6 +65,11 @@ const getReducedMotionMedia = (): ReducedMotionMedia | null => {
   return reducedMotionMedia
 }
 
+interface StepGeometry {
+  period: number
+  extent: number
+  items: { start: number; end: number }[]
+}
 interface RuntimeTickerState extends TickerState {
   revealingFocus: boolean
   featured: ReturnType<typeof createFeatured>
@@ -73,7 +78,15 @@ interface RuntimeTickerState extends TickerState {
   navigationTimer: number
   navigating: boolean
   navigationRevision: number
-  stepNavigation?: { forward: boolean; position: number; target: number } | undefined
+  stepNavigation?:
+    | {
+        forward: boolean
+        position: number
+        target: number
+        geometry: StepGeometry | undefined
+        offset: number
+      }
+    | undefined
   glide?: { end: (completed: boolean) => void } | undefined
   dragEmitFrame: number
   forceRebuild: boolean
@@ -359,7 +372,9 @@ const rebuildTickerState = (state: RuntimeTickerState, force: boolean): void => 
   if (
     !force &&
     wrapper.dataset.ready === 'true' &&
-    previous?.contentExtent === contentExtent &&
+    previous &&
+    contentExtent > 0 &&
+    Math.abs(previous.contentExtent - contentExtent) < 0.0001 &&
     previous.wrapperExtent === wrapperExtent &&
     previous.interactiveClones === interactiveClones &&
     previous.reducedMotion === reducedMotion &&
@@ -479,7 +494,7 @@ const navigate = (
   fromDrag = false,
   options: TickerNavigationOptions = {},
   source: TickerSnapshot['navigationSource'] = fromDrag ? 'drag' : 'api',
-  forward?: boolean
+  step?: { forward: boolean; geometry: StepGeometry | undefined; offset: number }
 ): void => {
   const previousPosition = readPosition(state)
   cancelNavigation(state)
@@ -509,8 +524,8 @@ const navigate = (
     (state.measurement?.contentExtent ?? 0) > 0 &&
     position !== previousPosition
   state.navigating = smooth || resumeDelay > 0
-  if (smooth && forward !== undefined)
-    state.stepNavigation = { forward, position: previousPosition, target: position }
+  if (smooth && step)
+    state.stepNavigation = { ...step, position: previousPosition, target: position }
   const revision = state.navigationRevision
   syncPlayback(state)
   if (state.destroyed || revision !== state.navigationRevision) return
@@ -934,16 +949,11 @@ const setupInteraction = (state: RuntimeTickerState): void => {
   })
 }
 
-// Read original item geometry once per command, then project repeated copies
-// mathematically. This also finds preceding copies at the cyclic boundary.
-const itemStep = (
-  state: RuntimeTickerState,
-  forward: boolean,
-  count: number,
-  offset = 0
-): number => {
+// Measure once for a same-direction burst. Sampling transformed DOM edges again
+// mid-flight can move an aligned edge across the cyclic boundary in Firefox.
+const measureStepGeometry = (state: RuntimeTickerState): StepGeometry | undefined => {
   const period = state.measurement?.contentExtent ?? 0
-  if (!period || state.wrapper.dataset.ready !== 'true') return 0
+  if (!period || state.wrapper.dataset.ready !== 'true') return
   const viewport = state.wrapper.getBoundingClientRect()
   const styles = window.getComputedStyle(state.wrapper)
   const vertical = state.vertical
@@ -970,29 +980,42 @@ const itemStep = (
     (vertical ? viewport.bottom : viewport.right) - trailingBorder - trailing
   )
   const extent = endEdge - startEdge
-  if (extent <= 0) return 0
-  const candidates = Array.from(state.itemRoot.children)
-    .flatMap(item => {
-      if (item.getAttribute('aria-hidden') === 'true') return []
-      const rect = item.getBoundingClientRect()
-      if (!(state.vertical ? rect.height : rect.width)) return []
-      let start = state.vertical
-        ? rect.top - startEdge
-        : rtl
-          ? endEdge - rect.right
-          : rect.left - startEdge
-      let end = state.vertical
-        ? rect.bottom - startEdge
-        : rtl
-          ? endEdge - rect.left
-          : rect.right - startEdge
-      // Measure at the pending destination without seeking or changing the DOM.
-      start -= offset
-      end -= offset
+  if (extent <= 0) return
+  const items = Array.from(state.itemRoot.children).flatMap(item => {
+    if (item.getAttribute('aria-hidden') === 'true') return []
+    const rect = item.getBoundingClientRect()
+    if (!(state.vertical ? rect.height : rect.width)) return []
+    const start = state.vertical
+      ? rect.top - startEdge
+      : rtl
+        ? endEdge - rect.right
+        : rect.left - startEdge
+    const end = state.vertical
+      ? rect.bottom - startEdge
+      : rtl
+        ? endEdge - rect.left
+        : rect.right - startEdge
+    return [{ start, end }]
+  })
+  return { period, extent, items }
+}
+
+const itemStep = (
+  geometry: StepGeometry | undefined,
+  forward: boolean,
+  count: number,
+  offset: number
+): number => {
+  if (!geometry) return 0
+  const { period, extent, items } = geometry
+  const candidates = items
+    .map(item => {
+      let start = item.start - offset
+      let end = item.end - offset
       if (!forward) [start, end] = [extent - end, extent - start]
       // A tiny tolerance excludes floating-point noise at an aligned boundary.
       const cycle = Math.floor((extent - end + 0.001) / period) + 1
-      return [{ start: start + cycle * period, end: end + cycle * period }]
+      return { start: start + cycle * period, end: end + cycle * period }
     })
     .sort((a, b) => a.end - b.end)
   if (!candidates.length) return 0
@@ -1023,11 +1046,11 @@ const connectControls = (state: RuntimeTickerState, controls: TickerControls): (
     ...controls,
     behavior: controls.behavior ?? (pixelStep ? 'instant' : 'smooth'),
   }
-  const distance = (forward: boolean, offset = 0) =>
+  const distance = (geometry: StepGeometry | undefined, forward: boolean, offset: number) =>
     pixelStep
       ? (forward ? 1 : -1) * Number(controls.step)
       : itemStep(
-          state,
+          geometry,
           forward,
           Number.isSafeInteger(controls.itemsPerStep) && Number(controls.itemsPerStep) > 0
             ? Number(controls.itemsPerStep)
@@ -1035,19 +1058,19 @@ const connectControls = (state: RuntimeTickerState, controls: TickerControls): (
           offset
         )
   const step = (forward: boolean, source: 'control' | 'keyboard') => {
-    const position = readPosition(state)
     const pending = state.stepNavigation
-    // Continue same-direction clicks from the intended destination, even over
-    // multiple cycles. Reversals start at the visible position immediately.
-    const remaining = pending?.forward === forward ? pending.target - pending.position : 0
-    navigate(
-      state,
-      position + remaining + distance(forward, remaining),
-      false,
-      navigationOptions,
-      source,
-      forward
-    )
+    const continuing = pending?.forward === forward ? pending : undefined
+    const remaining = continuing ? continuing.target - continuing.position : 0
+    const geometry = pixelStep ? undefined : (continuing?.geometry ?? measureStepGeometry(state))
+    const offset = continuing?.geometry ? continuing.offset : remaining
+    const delta = distance(geometry, forward, offset)
+    const period = state.measurement?.contentExtent ?? 0
+    const position = continuing ? modulo(continuing.position, period) : readPosition(state)
+    navigate(state, position + remaining + delta, false, navigationOptions, source, {
+      forward,
+      geometry,
+      offset: offset + delta,
+    })
   }
   previous?.addEventListener('click', () => step(false, 'control'), {
     signal,

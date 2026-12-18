@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Keep rapid item navigation aligned across loop boundaries and fractional measurements in Firefox.
+
 ## [4.0.1] - 2026-12-02
 
 ### Fixed
