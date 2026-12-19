@@ -67,7 +67,7 @@ export function findUnlocalizedCopy(source) {
     }
   }
   visit(parse(source).ast)
-  for (const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+  for (const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
     const script = ts.createSourceFile(
       'component.ts',
       match[1],

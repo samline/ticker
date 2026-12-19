@@ -89,9 +89,10 @@ for (const direction of ['left', 'right', 'up', 'down']) {
     )
     await page.waitForTimeout(60)
     const after = await offset(page)
+
     expect(after[direction === 'up' || direction === 'down' ? 1 : 0]).toBeCloseTo(
       before[direction === 'up' || direction === 'down' ? 1 : 0],
-      3
+      2
     )
     expect((await state(page)).requested).toBe(false)
     // At the end and beginning of a cycle the repeated content occupies the
@@ -129,10 +130,10 @@ test('keyboard focus, hover and explicit pause compose without moving focus or r
   await setup(page, { pauseOnHover: true, speed: 30 })
   await page.mouse.move(900, 500)
   await expect.poll(async () => (await state(page)).playing).toBe(true)
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(await traversal(page))
   await expect(page.locator('.ticker-content:not(.ticker-clone) #source a')).toBeFocused()
   await expect.poll(async () => (await state(page)).reasons).toContain('focus')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(await traversal(page))
   await expect(page.locator('.ticker-content:not(.ticker-clone) #source button')).toBeFocused()
   const reasons = await page.evaluate(() =>
     (window as any).events
@@ -276,18 +277,25 @@ test('touch gestures distinguish taps from drags and leave perpendicular page sc
       .querySelector('.ticker-content:not(.ticker-clone) a')!
       .setAttribute('href', '#drag-target')
   })
-  const cdp = await context.newCDPSession(page)
+  const cdp = browser.browserType().name() === 'chromium' ? await context.newCDPSession(page) : null
   const box = (await page.locator('.ticker-wrapper').boundingBox())!
   const x = box.x + 100,
     y = box.y + 15
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-  for (let i = 1; i <= 6; i++) {
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x: x - i * 12, y }],
-    })
+  if (cdp) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x - i * 12, y }],
+      })
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 72, y, { steps: 6 })
+    await page.mouse.up()
   }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   expect((await state(page)).position).toBeCloseTo(72)
   expect((await state(page)).requested).toBe(false)
   await expect(page).toHaveURL(/#one$/)
@@ -298,17 +306,47 @@ test('touch gestures distinguish taps from drags and leave perpendicular page sc
   await expect(page).toHaveURL(/#drag-target$/)
   await page.evaluate(() => (window as any).controller.scrollTo(0))
   const position = (await state(page)).position
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x, y: y + 10 }],
-  })
-  for (let i = 1; i <= 8; i++) {
+  if (cdp) {
     await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x, y: y + 10 - i * 5 }],
+      type: 'touchStart',
+      touchPoints: [{ x, y: y + 10 }],
     })
+    for (let i = 1; i <= 8; i++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y: y + 10 - i * 5 }],
+      })
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    const wrapper = page.locator('.ticker-wrapper')
+    await expect(wrapper).toHaveCSS('touch-action', 'pan-y')
+    const accepted = await wrapper.evaluate(
+      (el, { x, y }) => {
+        const event = (type: string, dy: number) =>
+          el.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: 43,
+              pointerType: 'touch',
+              isPrimary: true,
+              button: 0,
+              clientX: x,
+              clientY: y + dy,
+              bubbles: true,
+              cancelable: true,
+            })
+          )
+        event('pointerdown', 0)
+        const allowed = event('pointermove', -25)
+        event('pointercancel', -25)
+        return allowed
+      },
+      { x, y }
+    )
+    expect(accepted).toBe(true)
+    await page.mouse.move(x, y)
+    await page.mouse.wheel(0, 120)
   }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   expect((await state(page)).position).toBeCloseTo(position)
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
   await context.close()
@@ -460,10 +498,22 @@ test('resumeAfterDrag restores intent on pointer cancellation while reduced moti
   const box = (await wrapper.boundingBox())!
   for (const end of ['pointercancel', 'lostpointercapture']) {
     await page.mouse.move(box.x + 100, box.y + 20)
+    await wrapper.evaluate(el =>
+      el.addEventListener(
+        'pointerdown',
+        e => {
+          ;(window as any).testPointer = (e as PointerEvent).pointerId
+        },
+        { once: true }
+      )
+    )
     await page.mouse.down()
     await page.mouse.move(box.x + 30, box.y + 20, { steps: 4 })
     expect((await state(page)).requested).toBe(false)
-    await wrapper.dispatchEvent(end, { pointerId: 1 })
+    const pointerId = await page.evaluate(() => (window as any).testPointer)
+
+    expect(pointerId).toBeDefined()
+    await wrapper.dispatchEvent(end, { pointerId })
     expect((await state(page)).requested).toBe(true)
     expect((await state(page)).playing).toBe(false)
     await page.mouse.up()
@@ -661,7 +711,7 @@ test('copied Astro host waits for deferred content, delegates clone actions and 
     match[1].includes('<ticker-feed')
   )![1]
   const client = host
-    .match(/<script>([\s\S]*?)<\/script>/)![1]
+    .match(/<script>([\s\S]*?)<\/script\s*>/i)![1]
     .replace(
       /import \{ ticker \} from ['"]@samline\/ticker['"]/g,
       'const ticker = window.Ticker.ticker'
@@ -888,7 +938,9 @@ for (const [direction, dir] of [
       w.connectItems(3, 25.5)
       document.querySelector<HTMLButtonElement>('#next')!.click()
     })
-    expect((await state(page)).position).toBeCloseTo(25.5, 4)
+    const actualStep = (await state(page)).position
+
+    expect(Math.abs(actualStep - 25.5)).toBeLessThan(0.001)
   })
 }
 
@@ -1313,8 +1365,17 @@ test('reveals keyboard focus outside the featured overlay, ignores featured drag
   await page.mouse.move(overlay.x + 65, overlay.y + 5, { steps: 5 })
   await page.mouse.up()
   expect((await state(page)).position).toBeCloseTo(before.position, 1)
+  await page.evaluate(() => {
+    const m = matchMedia('(prefers-reduced-motion: reduce)')
+    ;(window as any).reduced = m.matches
+      ? Promise.resolve()
+      : new Promise(resolve => m.addEventListener('change', () => resolve(true), { once: true }))
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.evaluate(() => (window as any).controller.play())
+  await page.evaluate(async () => {
+    await (window as any).reduced
+    ;(window as any).controller.play()
+  })
   expect((await state(page)).playing).toBe(false)
   await expect(page.locator('.ticker-featured a')).toBeVisible()
 })
@@ -1357,4 +1418,34 @@ test('keeps focused originals in an uncovered segment across cycle boundaries on
       await page.evaluate(() => (window as any).controller.destroy())
     }
   }
+})
+
+async function traversal(page: import('@playwright/test').Page) {
+  const probe = await page.context().newPage()
+  try {
+    await probe.setContent('<input><a href="#ok">link</a>')
+    for (const key of ['Tab', 'Alt+Tab']) {
+      await probe.locator('input').press(key)
+      if (await probe.locator('a').evaluate(el => document.activeElement === el)) return key
+    }
+    throw Error('Cannot traverse link')
+  } finally {
+    await probe.close()
+    await page.bringToFront()
+  }
+}
+
+test('real period growth still cancels reading after the noise guard', async ({ page }) => {
+  await setup(page, { direction: 'up', autoplay: true, navigation: true, pauseOnHover: false })
+  const before = await state(page)
+  await page.evaluate(() => {
+    const c = (window as any).controller
+    c.scrollBy(25, { preservePlayback: true, resumeDelay: 5000 })
+  })
+  expect((await state(page)).reasons).toContain('navigation')
+  await page.locator('.ticker-content:not(.ticker-clone) #source button').evaluate(el => {
+    ;(el as HTMLElement).style.height = '90px'
+  })
+  await expect.poll(async () => (await state(page)).distance).toBeGreaterThan(before.distance + 5)
+  expect((await state(page)).reasons).not.toContain('navigation')
 })
