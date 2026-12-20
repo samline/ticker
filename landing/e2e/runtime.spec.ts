@@ -352,6 +352,25 @@ test('touch gestures distinguish taps from drags and leave perpendicular page sc
   await context.close()
 })
 
+// Browser defaults for text fields and fallback fonts differ by platform.
+// A full-reveal assertion requires a control that fits the uncovered slot.
+const sizeFocusControls = async (page: Page) => {
+  await page.addStyleTag({
+    content: `
+    .ticker-content #source > * {
+      box-sizing: border-box;
+      width: 100px;
+      height: 36px;
+      font-size: 12px;
+    }
+  `,
+  })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    ;(window as any).controller.refresh()
+  })
+}
+
 for (const [direction, dir] of [
   ['left', 'ltr'],
   ['auto', 'rtl'],
@@ -362,6 +381,7 @@ for (const [direction, dir] of [
   }) => {
     await setup(page, { direction, autoplay: false }, dir)
     const vertical = direction === 'up'
+    await sizeFocusControls(page)
     // A narrow clip leaves originals in the wrapper's natively scrollable overflow.
     await page.evaluate(() => {
       document.querySelector<HTMLElement>('#host')!.style.width = '120px'
@@ -1386,6 +1406,7 @@ test('keeps focused originals in an uncovered segment across cycle boundaries on
   for (const dir of ['ltr', 'rtl']) {
     for (const direction of ['left', 'right', 'up', 'down']) {
       await setup(page, { direction, autoplay: false, featuredPosition: 'start' }, dir)
+      await sizeFocusControls(page)
       await page.evaluate(() => {
         const w = window as any
         w.controller.setFeatured(w.controller.source.firstElementChild)
