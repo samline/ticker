@@ -226,3 +226,29 @@ test('opening and dismissing the mobile drawer preserves page scroll', async ({ 
     }
   }
 })
+
+test('reverse Tab reveals a field entirely above the viewport', async ({ page }) => {
+  await page.goto('./')
+  await page.evaluate(() => {
+    const main = document.querySelector('main')!
+    const field = document.createElement('input')
+    field.id = 'earlier-field'
+    main.prepend(field)
+    window.scrollBy({ top: field.getBoundingClientRect().bottom + 100, behavior: 'instant' })
+    if (field.getBoundingClientRect().bottom > 0) throw new Error('Field must start offscreen')
+    // Simulate a browser that changes focus without revealing the field.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
+    field.focus({ preventScroll: true })
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const field = document.querySelector('#earlier-field')!
+        return (
+          field.getBoundingClientRect().top -
+          document.querySelector('ticker-header')!.getBoundingClientRect().bottom
+        )
+      })
+    )
+    .toBeGreaterThanOrEqual(0)
+})
