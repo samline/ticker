@@ -7,8 +7,19 @@ test('Docs uses the shared local font families without external font services', 
   page.on('request', request => requests.push(request.url()))
   await page.goto('getting-started/')
   await page.evaluate(() => document.fonts.ready)
-  const fonts = requests.filter(url => url.endsWith('.woff2'))
+  const observed = requests.filter(url => url.endsWith('.woff2'))
+  const unique = [...new Set(observed)]
+
+  expect(unique.some(url => url.includes('/inter-'))).toBe(true)
+  expect(unique.some(url => url.includes('/instrument-serif-'))).toBe(true)
+  await page.evaluate(async () => {
+    for (const family of ['Inter', 'Instrument Serif', 'JetBrains Mono']) {
+      if (!(await document.fonts.load('16px "' + family + '"')).length) throw new Error(family)
+    }
+  })
+  const fonts = [...new Set(requests.filter(url => url.endsWith('.woff2')))]
   expect(fonts).toHaveLength(3)
+  expect(fonts.some(url => url.includes('/jetbrains-mono-'))).toBe(true)
   expect(fonts.every(url => new URL(url).origin === new URL(page.url()).origin)).toBe(true)
   expect(requests.filter(url => /fonts\.(bunny|googleapis|gstatic)/.test(url))).toEqual([])
   await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(2)

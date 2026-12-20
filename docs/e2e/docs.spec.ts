@@ -1,17 +1,16 @@
 import { test, expect } from '@playwright/test'
+import { lastCopied, recordClipboard } from './clipboard'
 import { readFile } from 'node:fs/promises'
 
 test('every code block copies exact text and resets feedback', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await recordClipboard(page)
   await page.goto('getting-started/')
   const blocks = page.locator('ticker-docs-article pre'),
     buttons = page.locator('ticker-docs-article ticker-copy button')
   await expect.poll(() => buttons.count()).toBe(await blocks.count())
   await buttons.first().click()
   await expect(buttons.first()).toContainText('Copied')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    await blocks.first().textContent()
-  )
+  expect(await lastCopied(page)).toBe(await blocks.first().textContent())
   await expect(buttons.first()).toContainText('Copy', { timeout: 4000 })
   await expect(buttons.first()).not.toContainText('Copied')
 })
@@ -370,7 +369,7 @@ test('installation reuses accessible tabs with exact copying for each package ma
   page,
   context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await recordClipboard(page)
   await page.goto('getting-started/')
   const installation = page.locator('ticker-tabs[data-group="docs-install"]')
   for (const name of ['npm', 'pnpm', 'yarn', 'bun', 'CDN']) {
@@ -380,9 +379,7 @@ test('installation reuses accessible tabs with exact copying for each package ma
     await expect(panel).toHaveCount(1)
     await expect(tab).toHaveAttribute('aria-selected', 'true')
     await panel.getByRole('button', { name: 'Copy code example' }).click()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      await panel.locator('pre').textContent()
-    )
+    expect(await lastCopied(page)).toBe(await panel.locator('pre').textContent())
     if (name === 'CDN') {
       await expect(panel.locator('code')).toContainText('/dist/style.css')
       await expect(panel.locator('code')).toContainText('/dist/browser/ticker.global.js')
@@ -479,16 +476,14 @@ test('HTML/CDN guide reuses file tabs with exact copying and keyboard navigation
   page,
   context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await recordClipboard(page)
   await page.goto('guides/html-and-browser/')
   const files = page.locator('[data-code-files]')
   for (const name of ['HTML', 'CSS', 'JavaScript']) {
     await files.getByRole('tab', { name, exact: true }).click()
     const panel = files.getByRole('tabpanel', { name, exact: true })
     await panel.getByRole('button', { name: /Copy code from/ }).click()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      await panel.locator('code').textContent()
-    )
+    expect(await lastCopied(page)).toBe(await panel.locator('code').textContent())
   }
   await files.getByRole('tab', { name: 'HTML', exact: true }).focus()
   await page.keyboard.press('ArrowRight')

@@ -33,7 +33,8 @@ if (news) {
   const renderPlayback = () => {
     const playing = ${multiple ? 'tickers.some(item => item.state.requested)' : 'news.state.requested'};
     example.dataset.paused = String(!playing);
-    pauseButton.textContent = playing ? ${js(playback.pause)} : ${js(playback.play)};
+    const nextLabel = playing ? ${js(playback.pause)} : ${js(playback.play)};
+    if (pauseButton.textContent !== nextLabel) pauseButton.textContent = nextLabel;
     ${applyToTickers(`
     const state = news.state;
     const status = news.element.closest('.window').querySelector('[data-playback-status]');

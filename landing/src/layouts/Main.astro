@@ -84,8 +84,9 @@ const i18n = getI18n(Astro)
   main :global([id]) {
     scroll-margin-top: var(--header-offset, 9rem);
   }
-  /* Moving back with the keyboard never leaves the focused control under the header. */
-  main :global(:where(a, button, input, select, textarea, summary, pre)) {
+  /* Moving back with the keyboard never leaves the focused element under the header,
+     including scroll containers, which Firefox makes focusable without tabindex. */
+  main :global(:where(*:focus)) {
     scroll-margin-top: var(--header-offset, 9rem);
   }
 

@@ -87,6 +87,7 @@ const i18n = getI18n(Astro)
 </ticker-header>
 
 <script>
+  import { watchKeyboard } from '../../../shared/lib/watch-keyboard'
   import { mountElements } from '../../../shared/lib/mount-elements'
 
   mountElements('ticker-header', element => {
@@ -99,8 +100,10 @@ const i18n = getI18n(Astro)
       )
     })
     observer.observe(element)
+    const stop = watchKeyboard(element)
     return () => {
       observer.disconnect()
+      stop?.()
     }
   })
 </script>

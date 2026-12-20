@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
+import { lastCopied, recordClipboard } from './clipboard'
 import axe from 'axe-core'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -130,7 +131,9 @@ async function checkRepeatedCategory(recipe: Locator, axis?: 'horizontal' | 'ver
       2
     )
   }).toPass()
-  await recipe.locator('.ticker-wrapper').scrollIntoViewIfNeeded()
+  await recipe
+    .locator('.ticker-wrapper')
+    .evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const visible = await recipe.locator('.ticker-wrapper').evaluate(frame => {
     const viewport = frame.getBoundingClientRect()
     const button = Array.from(
@@ -188,7 +191,7 @@ async function checkFeaturedControls(page: Page, recipe: Locator) {
   await axes.getByRole('button', { name: 'Horizontal', exact: true }).click()
   await positions.getByRole('button', { name: 'Center', exact: true }).click()
   if ((await pause.textContent())?.includes('Pause')) await pause.click()
-  await frame.scrollIntoViewIfNeeded()
+  await frame.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const before = (await frame.boundingBox())!
   const fixed = (await recipe.locator('.ticker-featured').boundingBox())!
   const rail = recipe.locator('[data-position]')
@@ -262,6 +265,21 @@ test('all six previews run actual controllers, pause independently, and expose f
   await expect(adjustable.locator('.ticker-wrapper')).toHaveAttribute('data-duration', '15')
   await adjustable.getByRole('button', { name: 'Right', exact: true }).click()
   await expect(adjustable.locator('.ticker-wrapper')).toHaveAttribute('data-direction', 'right')
+  const heading = page.locator('#playback-controls-title')
+  const revealState = () =>
+    heading.evaluate(el => {
+      const p = el.closest('ticker-reveal')!
+      return [
+        getComputedStyle(p).opacity,
+        getComputedStyle(el).opacity,
+        p
+          .getAnimations({ subtree: true })
+          .filter(a => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)
+          .length,
+      ]
+    })
+
+  await expect.poll(revealState).toEqual(['1', '1', 0])
   for (const frame of page.frames()) await frame.addScriptTag({ content: axe.source })
   const violations = await page.evaluate(async () => {
     const api = (window as unknown as { axe: typeof axe }).axe
@@ -405,277 +423,293 @@ test('vertical feed has readable illustrated cards without horizontal separator 
   }
 })
 
-test('every copied CDN and npm document executes as a standalone example', async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(120000)
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  const assets = new Map<string, string>()
-  for (const [entry, format, key] of [
-    ['src/browser/global.ts', 'iife', 'global.global.js'],
-    ['src/index.ts', 'es', 'module.js'],
-  ] as const) {
-    const result = await build({
-      configFile: false,
-      root: fileURLToPath(new URL('../../', import.meta.url)),
-      publicDir: false,
-      logLevel: 'warn',
-      build: {
-        write: false,
-        target: 'es2020',
-        rolldownOptions: { output: { exports: 'named' } },
-        lib: {
-          entry: fileURLToPath(new URL(`../../${entry}`, import.meta.url)),
-          name: 'TickerExample',
-          formats: [format],
-        },
-      },
-    })
-    const output = (Array.isArray(result) ? result[0] : result) as {
-      output: { type: string; code?: string }[]
-    }
-    assets.set(key, output.output.find(chunk => chunk.type === 'chunk')!.code!)
-  }
-  assets.set('style.css', await readFile(new URL('../../src/style.css', import.meta.url), 'utf8'))
-  const published = process.env.TICKER_PUBLISHED_ASSETS
-  const cdnAssets = published
-    ? new Map([
-        ['global.global.js', await readFile(`${published}.global.js`, 'utf8')],
-        ['style.css', await readFile(`${published}.css`, 'utf8')],
-      ])
-    : assets
-  await page.goto('examples/')
-  for (const id of [
-    ...ids,
-    'manual-navigation',
-    'vertical-news',
-    'constant-speed',
-    'rtl-content',
-    'responsive-options',
-    'drag-playback',
-    'featured-menu',
-    'featured-logo',
-  ]) {
-    const recipe = page.locator(`#${id}`)
-    await recipe.locator('summary').click()
-    for (const mode of ['HTML / CDN', 'Package / ESM']) {
-      await recipe.getByRole('tab', { name: mode, exact: true }).click()
-      const panel = recipe.getByRole('tabpanel', { name: mode })
-      const files: Record<string, string> = {}
-      for (const language of ['HTML', 'CSS', 'JavaScript']) {
-        await panel.getByRole('tab', { name: language, exact: true }).click()
-        const file = panel.getByRole('tabpanel', { name: language, exact: true })
-        files[language] = (await file.locator('code').textContent())!
-        await file.getByRole('button', { name: /Copy code from/ }).click()
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(files[language])
-      }
-      await panel.getByRole('tab', { name: 'Complete file', exact: true }).click()
-      const code = await panel
-        .getByRole('tabpanel', { name: 'Complete file', exact: true })
-        .locator('code')
-        .textContent()
-      expect(code).toContain('<!doctype html>')
-      expect(code).not.toMatch(/\bclass\s+\w+|\bthis\./)
-      await panel.getByRole('button', { name: /Copy complete/ }).click()
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code)
-      const standalone = await context.newPage()
-      // Substitute dependency delivery only. Recipe markup, styles and behavior are copied verbatim.
-      await standalone.route('https://cdn.jsdelivr.net/**', route => {
-        const key = route.request().url().endsWith('style.css') ? 'style.css' : 'global.global.js'
-        return route.fulfill({
-          body: cdnAssets.get(key),
-          contentType: key.endsWith('.css') ? 'text/css' : 'text/javascript',
-          headers: { 'Access-Control-Allow-Origin': '*' },
+for (const id of [
+  ...ids,
+  'manual-navigation',
+  'vertical-news',
+  'constant-speed',
+  'rtl-content',
+  'responsive-options',
+  'drag-playback',
+  'featured-menu',
+  'featured-logo',
+])
+  test(
+    id + ' every copied CDN and npm document executes as a standalone example',
+    async ({ page, context }) => {
+      test.setTimeout(120000)
+      await recordClipboard(page)
+      const assets = new Map<string, string>()
+      for (const [entry, format, key] of [
+        ['src/browser/global.ts', 'iife', 'global.global.js'],
+        ['src/index.ts', 'es', 'module.js'],
+      ] as const) {
+        const result = await build({
+          configFile: false,
+          root: fileURLToPath(new URL('../../', import.meta.url)),
+          publicDir: false,
+          logLevel: 'warn',
+          build: {
+            write: false,
+            target: 'es2020',
+            rolldownOptions: { output: { exports: 'named' } },
+            lib: {
+              entry: fileURLToPath(new URL(`../../${entry}`, import.meta.url)),
+              name: 'TickerExample',
+              formats: [format],
+            },
+          },
         })
-      })
-      await standalone.route('https://example.test/*', route =>
-        route.fulfill({
-          body: assets.get(route.request().url().endsWith('.css') ? 'style.css' : 'module.js'),
-          contentType: route.request().url().endsWith('.css') ? 'text/css' : 'text/javascript',
-          headers: { 'Access-Control-Allow-Origin': '*' },
-        })
-      )
-      const executable =
-        mode === 'Package / ESM'
-          ? code!
-              .replace(/from ['"]@samline\/ticker['"]/g, "from 'https://example.test/module.js'")
-              .replace(/import ['"]@samline\/ticker\/style.css['"];?/g, '')
-              .replace(
-                '</head>',
-                '<link rel="stylesheet" href="https://example.test/style.css"></head>'
-              )
-          : code!
-      const errors: string[] = []
-      standalone.on('pageerror', error => errors.push(error.message))
-      await standalone.setContent(executable)
-      await expect(standalone.locator('.ticker-wrapper[data-ready=true]')).toHaveCount(
-        id === 'opposite-rows' || id === 'constant-speed' ? 2 : 1
-      )
-      if (id === 'manual-navigation')
-        await standalone.getByRole('button', { name: 'Play animation', exact: true }).click()
-      await standalone.getByRole('button', { name: 'Pause animation', exact: true }).click()
-      await expect(standalone.locator('.ticker-recipe')).toHaveAttribute('data-paused', 'true')
-      await expect(
-        standalone.getByRole('button', { name: 'Play animation', exact: true })
-      ).toBeVisible()
-      await standalone.getByRole('button', { name: 'Play animation', exact: true }).click()
-      await expect(standalone.locator('.ticker-recipe')).toHaveAttribute('data-paused', 'false')
-      if (id === 'featured-menu') {
-        await expect(standalone.locator('.ticker-featured')).toHaveText('Overview')
-        await standalone
-          .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
-          .first()
-          .focus()
-        await standalone
-          .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
-          .first()
-          .click()
-        await expect(standalone.locator('.ticker-featured')).toHaveText('Components')
-        await expect(standalone.locator('.ticker-featured')).toHaveCount(1)
-        await checkRepeatedCategory(standalone.locator('.ticker-recipe'))
-      }
-      if (id === 'featured-logo') {
-        await expect(standalone.locator('.ticker-featured strong')).toHaveText('Vite')
-        await expect(standalone.locator('.ticker-clone [data-featured]')).toHaveCount(0)
-      }
-      if (id === 'dynamic-content') {
-        const originals = standalone.locator(
-          '[data-row]:not(.ticker-clone [data-row]) [data-example-item]'
-        )
-        await standalone.getByRole('button', { name: 'Add an update' }).click()
-        await expect(originals).toHaveCount(4)
-        await standalone.getByRole('button', { name: 'Remove first', exact: true }).click()
-        await expect(originals).toHaveCount(3)
-        await standalone
-          .getByRole('combobox', { name: 'Choose an item', exact: true })
-          .selectOption({ label: 'New update 1' })
-        await standalone.getByRole('button', { name: 'Remove selected', exact: true }).click()
-        await expect(originals).toHaveCount(2)
-        await standalone
-          .getByRole('combobox', { name: 'Choose a position', exact: true })
-          .selectOption({ value: '1' })
-        await standalone.getByRole('button', { name: 'Remove at position', exact: true }).click()
-        await expect(originals).toHaveText(['Design approved'])
-        await expect(standalone.locator('.ticker-clone [data-example-item="item-2"]')).toHaveCount(
-          0
-        )
-      }
-      if (id === 'brand-logos' || id === 'vertical-news')
-        await expect(
-          standalone.getByRole('link', { name: 'Demo brand marks and attribution', exact: true })
-        ).toHaveAttribute('href', 'https://samline.github.io/ticker/attribution/')
-      if (id === 'vertical-news') {
-        for (const direction of ['Down', 'Up']) {
-          await standalone.getByRole('button', { name: direction, exact: true }).click()
-          await expect(standalone.locator('.ticker-wrapper')).toHaveAttribute(
-            'data-motion-direction',
-            direction.toLowerCase()
-          )
+        const output = (Array.isArray(result) ? result[0] : result) as {
+          output: { type: string; code?: string }[]
         }
+        assets.set(key, output.output.find(chunk => chunk.type === 'chunk')!.code!)
       }
-      if (id === 'manual-navigation') {
-        const frame = standalone.locator('.ticker-wrapper')
-        const box = (await frame.boundingBox())!
-        await standalone.mouse.move(box.x + 140, box.y + box.height / 2)
-        await standalone.mouse.down()
-        await standalone.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 5 })
-        await standalone.mouse.up()
-        await standalone.mouse.move(0, 0)
-        await expect(frame).toHaveAttribute('data-playing', 'true')
-      }
-      if (id === 'drag-playback')
-        await checkDragModes(standalone, standalone.locator('.ticker-recipe'))
-      if (id === 'featured-menu' || id === 'featured-logo')
-        await checkFeaturedControls(standalone, standalone.locator('.ticker-recipe'))
-      if (id === 'manual-navigation')
-        await checkReadingInterval(standalone, standalone.locator('.ticker-recipe'))
-      await checkCachedPageLifecycle(standalone)
-      // The same example must also run when copied into three independent files.
-      const splitHtml =
-        mode === 'Package / ESM'
-          ? files.HTML.replace(
-              '</head>',
-              '<link rel="stylesheet" href="https://example.test/style.css"></head>'
-            )
-          : files.HTML
-      const splitJs =
-        mode === 'Package / ESM'
-          ? files.JavaScript.replace(
-              /from ['"]@samline\/ticker['"]/g,
-              "from 'https://example.test/module.js'"
-            ).replace(/import ['"]@samline\/ticker\/style.css['"];?/g, '')
-          : files.JavaScript
-      await standalone.route('https://recipe.test/**', route => {
-        const path = new URL(route.request().url()).pathname
-        return route.fulfill({
-          body: path.endsWith('main.js')
-            ? splitJs
-            : path.endsWith('style.css')
-              ? files.CSS
-              : splitHtml,
-          contentType: path.endsWith('.js')
-            ? 'text/javascript'
-            : path.endsWith('.css')
-              ? 'text/css'
-              : 'text/html',
-        })
-      })
-      await standalone.goto('https://recipe.test/index.html')
-      await expect(standalone.locator('.ticker-wrapper[data-ready=true]')).toHaveCount(
-        id === 'opposite-rows' || id === 'constant-speed' ? 2 : 1
+      assets.set(
+        'style.css',
+        await readFile(new URL('../../src/style.css', import.meta.url), 'utf8')
       )
-      if (id === 'manual-navigation')
-        await standalone.getByRole('button', { name: 'Play animation', exact: true }).click()
-      await standalone.getByRole('button', { name: 'Pause animation', exact: true }).click()
-      await expect(standalone.locator('button[data-pause]')).toHaveText('Play animation')
-      if (id === 'featured-menu') {
-        await expect(standalone.locator('.ticker-featured')).toHaveText('Overview')
-        await standalone
-          .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
-          .first()
-          .focus()
-        await standalone
-          .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
-          .first()
-          .click()
-        await expect(standalone.locator('.ticker-featured')).toHaveText('Components')
-        await expect(standalone.locator('.ticker-featured')).toHaveCount(1)
-        await checkRepeatedCategory(standalone.locator('.ticker-recipe'))
+      const published = process.env.TICKER_PUBLISHED_ASSETS
+      const cdnAssets = published
+        ? new Map([
+            ['global.global.js', await readFile(`${published}.global.js`, 'utf8')],
+            ['style.css', await readFile(`${published}.css`, 'utf8')],
+          ])
+        : assets
+      await page.goto('examples/')
+      {
+        const recipe = page.locator(`#${id}`)
+        await recipe.locator('summary').click()
+        for (const mode of ['HTML / CDN', 'Package / ESM']) {
+          await recipe.getByRole('tab', { name: mode, exact: true }).click()
+          const panel = recipe.getByRole('tabpanel', { name: mode })
+          const files: Record<string, string> = {}
+          for (const language of ['HTML', 'CSS', 'JavaScript']) {
+            await panel.getByRole('tab', { name: language, exact: true }).click()
+            const file = panel.getByRole('tabpanel', { name: language, exact: true })
+            files[language] = (await file.locator('code').textContent())!
+            await file.getByRole('button', { name: /Copy code from/ }).click()
+            expect(await lastCopied(page)).toBe(files[language])
+          }
+          await panel.getByRole('tab', { name: 'Complete file', exact: true }).click()
+          const code = await panel
+            .getByRole('tabpanel', { name: 'Complete file', exact: true })
+            .locator('code')
+            .textContent()
+          expect(code).toContain('<!doctype html>')
+          expect(code).not.toMatch(/\bclass\s+\w+|\bthis\./)
+          await panel.getByRole('button', { name: /Copy complete/ }).click()
+          expect(await lastCopied(page)).toBe(code)
+          const standalone = await context.newPage()
+          // Substitute dependency delivery only. Recipe markup, styles and behavior are copied verbatim.
+          await standalone.route('https://cdn.jsdelivr.net/**', route => {
+            const key = route.request().url().endsWith('style.css')
+              ? 'style.css'
+              : 'global.global.js'
+            return route.fulfill({
+              body: cdnAssets.get(key),
+              contentType: key.endsWith('.css') ? 'text/css' : 'text/javascript',
+              headers: { 'Access-Control-Allow-Origin': '*' },
+            })
+          })
+          await standalone.route('https://example.test/*', route =>
+            route.fulfill({
+              body: assets.get(route.request().url().endsWith('.css') ? 'style.css' : 'module.js'),
+              contentType: route.request().url().endsWith('.css') ? 'text/css' : 'text/javascript',
+              headers: { 'Access-Control-Allow-Origin': '*' },
+            })
+          )
+          const executable =
+            mode === 'Package / ESM'
+              ? code!
+                  .replace(
+                    /from ['"]@samline\/ticker['"]/g,
+                    "from 'https://example.test/module.js'"
+                  )
+                  .replace(/import ['"]@samline\/ticker\/style.css['"];?/g, '')
+                  .replace(
+                    '</head>',
+                    '<link rel="stylesheet" href="https://example.test/style.css"></head>'
+                  )
+              : code!
+          const errors: string[] = []
+          standalone.on('pageerror', error => errors.push(error.message))
+          await standalone.setContent(executable)
+          await expect(standalone.locator('.ticker-wrapper[data-ready=true]')).toHaveCount(
+            id === 'opposite-rows' || id === 'constant-speed' ? 2 : 1
+          )
+          if (id === 'manual-navigation')
+            await standalone.getByRole('button', { name: 'Play animation', exact: true }).click()
+          await standalone.getByRole('button', { name: 'Pause animation', exact: true }).click()
+          await expect(standalone.locator('.ticker-recipe')).toHaveAttribute('data-paused', 'true')
+          await expect(
+            standalone.getByRole('button', { name: 'Play animation', exact: true })
+          ).toBeVisible()
+          await standalone.getByRole('button', { name: 'Play animation', exact: true }).click()
+          await expect(standalone.locator('.ticker-recipe')).toHaveAttribute('data-paused', 'false')
+          if (id === 'featured-menu') {
+            await expect(standalone.locator('.ticker-featured')).toHaveText('Overview')
+            await standalone
+              .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
+              .first()
+              .focus()
+            await standalone
+              .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
+              .first()
+              .click()
+            await expect(standalone.locator('.ticker-featured')).toHaveText('Components')
+            await expect(standalone.locator('.ticker-featured')).toHaveCount(1)
+            await checkRepeatedCategory(standalone.locator('.ticker-recipe'))
+          }
+          if (id === 'featured-logo') {
+            await expect(standalone.locator('.ticker-featured strong')).toHaveText('Vite')
+            await expect(standalone.locator('.ticker-clone [data-featured]')).toHaveCount(0)
+          }
+          if (id === 'dynamic-content') {
+            const originals = standalone.locator(
+              '[data-row]:not(.ticker-clone [data-row]) [data-example-item]'
+            )
+            await standalone.getByRole('button', { name: 'Add an update' }).click()
+            await expect(originals).toHaveCount(4)
+            await standalone.getByRole('button', { name: 'Remove first', exact: true }).click()
+            await expect(originals).toHaveCount(3)
+            await standalone
+              .getByRole('combobox', { name: 'Choose an item', exact: true })
+              .selectOption({ label: 'New update 1' })
+            await standalone.getByRole('button', { name: 'Remove selected', exact: true }).click()
+            await expect(originals).toHaveCount(2)
+            await standalone
+              .getByRole('combobox', { name: 'Choose a position', exact: true })
+              .selectOption({ value: '1' })
+            await standalone
+              .getByRole('button', { name: 'Remove at position', exact: true })
+              .click()
+            await expect(originals).toHaveText(['Design approved'])
+            await expect(
+              standalone.locator('.ticker-clone [data-example-item="item-2"]')
+            ).toHaveCount(0)
+          }
+          if (id === 'brand-logos' || id === 'vertical-news')
+            await expect(
+              standalone.getByRole('link', {
+                name: 'Demo brand marks and attribution',
+                exact: true,
+              })
+            ).toHaveAttribute('href', 'https://samline.github.io/ticker/attribution/')
+          if (id === 'vertical-news') {
+            for (const direction of ['Down', 'Up']) {
+              await standalone.getByRole('button', { name: direction, exact: true }).click()
+              await expect(standalone.locator('.ticker-wrapper')).toHaveAttribute(
+                'data-motion-direction',
+                direction.toLowerCase()
+              )
+            }
+          }
+          if (id === 'manual-navigation') {
+            const frame = standalone.locator('.ticker-wrapper')
+            const box = (await frame.boundingBox())!
+            await standalone.mouse.move(box.x + 140, box.y + box.height / 2)
+            await standalone.mouse.down()
+            await standalone.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 5 })
+            await standalone.mouse.up()
+            await standalone.mouse.move(0, 0)
+            await expect(frame).toHaveAttribute('data-playing', 'true')
+          }
+          if (id === 'drag-playback')
+            await checkDragModes(standalone, standalone.locator('.ticker-recipe'))
+          if (id === 'featured-menu' || id === 'featured-logo')
+            await checkFeaturedControls(standalone, standalone.locator('.ticker-recipe'))
+          if (id === 'manual-navigation')
+            await checkReadingInterval(standalone, standalone.locator('.ticker-recipe'))
+          await checkCachedPageLifecycle(standalone)
+          // The same example must also run when copied into three independent files.
+          const splitHtml =
+            mode === 'Package / ESM'
+              ? files.HTML.replace(
+                  '</head>',
+                  '<link rel="stylesheet" href="https://example.test/style.css"></head>'
+                )
+              : files.HTML
+          const splitJs =
+            mode === 'Package / ESM'
+              ? files.JavaScript.replace(
+                  /from ['"]@samline\/ticker['"]/g,
+                  "from 'https://example.test/module.js'"
+                ).replace(/import ['"]@samline\/ticker\/style.css['"];?/g, '')
+              : files.JavaScript
+          await standalone.route('https://recipe.test/**', route => {
+            const path = new URL(route.request().url()).pathname
+            return route.fulfill({
+              body: path.endsWith('main.js')
+                ? splitJs
+                : path.endsWith('style.css')
+                  ? files.CSS
+                  : splitHtml,
+              contentType: path.endsWith('.js')
+                ? 'text/javascript'
+                : path.endsWith('.css')
+                  ? 'text/css'
+                  : 'text/html',
+            })
+          })
+          await standalone.goto('https://recipe.test/index.html')
+          await expect(standalone.locator('.ticker-wrapper[data-ready=true]')).toHaveCount(
+            id === 'opposite-rows' || id === 'constant-speed' ? 2 : 1
+          )
+          if (id === 'manual-navigation')
+            await standalone.getByRole('button', { name: 'Play animation', exact: true }).click()
+          await standalone.getByRole('button', { name: 'Pause animation', exact: true }).click()
+          await expect(standalone.locator('button[data-pause]')).toHaveText('Play animation')
+          if (id === 'featured-menu') {
+            await expect(standalone.locator('.ticker-featured')).toHaveText('Overview')
+            await standalone
+              .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
+              .first()
+              .focus()
+            await standalone
+              .locator('.ticker-content:not(.ticker-clone) button[data-example-feature]')
+              .first()
+              .click()
+            await expect(standalone.locator('.ticker-featured')).toHaveText('Components')
+            await expect(standalone.locator('.ticker-featured')).toHaveCount(1)
+            await checkRepeatedCategory(standalone.locator('.ticker-recipe'))
+          }
+          if (id === 'featured-logo') {
+            await expect(standalone.locator('.ticker-featured strong')).toHaveText('Vite')
+            await expect(standalone.locator('.ticker-clone [data-featured]')).toHaveCount(0)
+          }
+          if (id === 'dynamic-content') {
+            const originals = standalone.locator(
+              '[data-row]:not(.ticker-clone [data-row]) [data-example-item]'
+            )
+            await standalone
+              .getByRole('combobox', { name: 'Choose an item', exact: true })
+              .selectOption('item-1')
+            await standalone.getByRole('button', { name: 'Remove selected', exact: true }).click()
+            await expect(originals).toHaveText(['Project created', 'Ready to ship'])
+            await standalone
+              .getByRole('combobox', { name: 'Choose a position', exact: true })
+              .selectOption({ value: '1' })
+            await standalone
+              .getByRole('button', { name: 'Remove at position', exact: true })
+              .click()
+            await expect(originals).toHaveText(['Project created'])
+            await expect(
+              standalone.locator('.ticker-clone [data-example-item="item-2"]')
+            ).toHaveCount(0)
+          }
+          if (id === 'featured-menu' || id === 'featured-logo')
+            await checkFeaturedControls(standalone, standalone.locator('.ticker-recipe'))
+          if (id === 'manual-navigation')
+            await checkReadingInterval(standalone, standalone.locator('.ticker-recipe'))
+          await checkCachedPageLifecycle(standalone)
+          expect(errors).toEqual([])
+          await standalone.close()
+        }
+        await recipe.locator('summary').click()
       }
-      if (id === 'featured-logo') {
-        await expect(standalone.locator('.ticker-featured strong')).toHaveText('Vite')
-        await expect(standalone.locator('.ticker-clone [data-featured]')).toHaveCount(0)
-      }
-      if (id === 'dynamic-content') {
-        const originals = standalone.locator(
-          '[data-row]:not(.ticker-clone [data-row]) [data-example-item]'
-        )
-        await standalone
-          .getByRole('combobox', { name: 'Choose an item', exact: true })
-          .selectOption('item-1')
-        await standalone.getByRole('button', { name: 'Remove selected', exact: true }).click()
-        await expect(originals).toHaveText(['Project created', 'Ready to ship'])
-        await standalone
-          .getByRole('combobox', { name: 'Choose a position', exact: true })
-          .selectOption({ value: '1' })
-        await standalone.getByRole('button', { name: 'Remove at position', exact: true }).click()
-        await expect(originals).toHaveText(['Project created'])
-        await expect(standalone.locator('.ticker-clone [data-example-item="item-2"]')).toHaveCount(
-          0
-        )
-      }
-      if (id === 'featured-menu' || id === 'featured-logo')
-        await checkFeaturedControls(standalone, standalone.locator('.ticker-recipe'))
-      if (id === 'manual-navigation')
-        await checkReadingInterval(standalone, standalone.locator('.ticker-recipe'))
-      await checkCachedPageLifecycle(standalone)
-      expect(errors).toEqual([])
-      await standalone.close()
     }
-    await recipe.locator('summary').click()
-  }
-})
+  )
 
 test('gallery navigation, metadata and layouts work in both themes from 320 to 1440', async ({
   page,
@@ -1087,43 +1121,48 @@ test('featured previews share Home components, preserve selection, and remain re
   await context.close()
 })
 
-test('every gallery preview explains hover/focus pauses without overwriting manual intent', async ({
-  page,
-}) => {
-  await page.goto('examples/')
-  const demos = page.locator('ticker-demo')
-  for (let i = 0; i < (await demos.count()); i++) {
-    const demo = demos.nth(i)
-    const frame = demo.locator('.ticker-frame')
-    const pause = demo.locator('button[data-pause]')
-    const status = demo.locator('[data-playback-status]')
-    await frame.scrollIntoViewIfNeeded()
-    if ((await pause.textContent())?.includes('Play')) await pause.click()
-    await page.mouse.move(0, 0)
-    await frame.hover()
-    if ((await frame.getAttribute('data-pause-on-hover')) === 'true') {
-      await expect(frame).toHaveAttribute('data-playing', 'false')
-      await expect(status).toContainText('pointer')
-      await expect(pause).toContainText('Pause')
-    } else {
-      await expect(frame).toHaveAttribute('data-playing', 'true')
-      await expect(status).toBeEmpty()
+for (let i = 0; i < 16; i++)
+  test(
+    'preview ' +
+      (i + 1) +
+      ' every gallery preview explains hover/focus pauses without overwriting manual intent',
+    async ({ page }) => {
+      await page.goto('examples/')
+      const demos = page.locator('ticker-demo')
+      await expect(demos).toHaveCount(16)
+      {
+        const demo = demos.nth(i)
+        const frame = demo.locator('.ticker-frame')
+        const pause = demo.locator('button[data-pause]')
+        const status = demo.locator('[data-playback-status]')
+        await frame.scrollIntoViewIfNeeded()
+        if ((await pause.textContent())?.includes('Play')) await pause.click()
+        await page.mouse.move(0, 0)
+        await frame.hover()
+        if ((await frame.getAttribute('data-pause-on-hover')) === 'true') {
+          await expect(frame).toHaveAttribute('data-playing', 'false')
+          await expect(status).toContainText('pointer')
+          await expect(pause).toContainText('Pause')
+        } else {
+          await expect(frame).toHaveAttribute('data-playing', 'true')
+          await expect(status).toBeEmpty()
+        }
+        await page.mouse.move(0, 0)
+        await frame.focus()
+        await expect(status).toContainText('focus')
+        await expect(frame).toHaveAttribute('data-playing', 'false')
+        await expect(pause).toContainText('Pause')
+        await pause.click()
+        await expect(pause).toContainText('Play')
+        await expect(status).toBeEmpty()
+        await frame.hover()
+        await expect(frame).toHaveAttribute('data-playing', 'false')
+        await pause.click()
+        await page.mouse.move(0, 0)
+        await expect(frame).toHaveAttribute('data-playing', 'true')
+      }
     }
-    await page.mouse.move(0, 0)
-    await frame.focus()
-    await expect(status).toContainText('focus')
-    await expect(frame).toHaveAttribute('data-playing', 'false')
-    await expect(pause).toContainText('Pause')
-    await pause.click()
-    await expect(pause).toContainText('Play')
-    await expect(status).toBeEmpty()
-    await frame.hover()
-    await expect(frame).toHaveAttribute('data-playing', 'false')
-    await pause.click()
-    await page.mouse.move(0, 0)
-    await expect(frame).toHaveAttribute('data-playing', 'true')
-  }
-})
+  )
 
 test('featured selection keeps mouse playback, explains keyboard pauses, and exposes positions and drag', async ({
   page,

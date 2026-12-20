@@ -206,10 +206,13 @@ test('opening and dismissing the mobile drawer preserves page scroll', async ({ 
       .locator(`#${id}`)
       .evaluate(element => element.scrollIntoView({ behavior: 'instant', block: 'start' }))
     for (const dismiss of ['close', 'escape', 'backdrop']) {
+      const section = page.locator(`#${id}`)
+      const top = () => section.evaluate(element => element.getBoundingClientRect().top)
+      const beforeTop = await top()
       const before = await page.evaluate(() => scrollY)
       await trigger.click()
       await expect(dialog).toBeVisible()
-      expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0)
+      expect(Math.abs((await top()) - beforeTop)).toBeLessThanOrEqual(1)
       if (dismiss === 'close') await dialog.locator('[data-drawer-close]').click()
       else if (dismiss === 'escape') await page.keyboard.press('Escape')
       else await page.locator('.mobile-menu-overlay').click({ position: { x: 5, y: 100 } })
@@ -218,6 +221,7 @@ test('opening and dismissing the mobile drawer preserves page scroll', async ({ 
       await expect
         .poll(() => page.locator('body').evaluate(element => getComputedStyle(element).overflow))
         .not.toBe('hidden')
+      expect(Math.abs((await top()) - beforeTop)).toBeLessThanOrEqual(1)
       expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0)
     }
   }

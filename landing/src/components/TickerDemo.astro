@@ -178,7 +178,8 @@ const i18n = getI18n(Astro)
                   : ''
               : ''
         frame.dataset.userPaused = String(paused)
-        button.textContent = (paused ? element.dataset.playText : element.dataset.pauseText) ?? ''
+        const nextLabel = (paused ? element.dataset.playText : element.dataset.pauseText) ?? ''
+        if (button.textContent !== nextLabel) button.textContent = nextLabel
         button.setAttribute(
           'aria-label',
           (paused ? element.dataset.playLabel : element.dataset.pauseLabel) ?? ''
