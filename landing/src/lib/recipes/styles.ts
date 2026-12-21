@@ -1,3 +1,4 @@
+import { exampleSelect } from '../../../../shared/lib/example-select'
 import { readFile } from 'node:fs/promises'
 
 const themeSource = await readFile(
@@ -62,8 +63,8 @@ export const recipeStyles = `body { margin: 0; font: 1rem/1.6 system-ui, sans-se
   .playback-feedback > [aria-hidden] { visibility: hidden; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1rem; }
   button, select { font: inherit; padding: 0.375rem 0.75rem; background: var(--surface); color: var(--text); border: 0.0625rem solid var(--border); border-radius: 0.5rem; cursor: pointer; }
-  @media (hover: hover) { button:hover, select:hover { background: var(--hover); } }
-  select { max-width: 100%; min-width: 0; }
+  @media (hover: hover) { button:hover, select:hover { background-color: var(--hover); } }
+  ${exampleSelect('select')}
   label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   input { accent-color: var(--accent); width: 6rem; } output { font-variant-numeric: tabular-nums; }
   p { margin: 0.75rem 0 0; font-size: 0.8125rem; } p:empty { display: none; }
