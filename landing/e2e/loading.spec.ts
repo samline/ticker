@@ -58,7 +58,9 @@ for (const width of [390, 1350]) {
       for (const control of [command.locator('button'), tabs, controls]) {
         await expect(control).toHaveAttribute('inert', '')
         await expect(control).toBeHidden()
-        expect((await control.boundingBox())!.height).toBeGreaterThan(0)
+        // Hidden controls can have a null Playwright box while reserving layout space.
+        const height = () => control.evaluate(el => el.getBoundingClientRect().height)
+        await expect.poll(height).toBeGreaterThan(0)
       }
       const before = await command.boundingBox()
       const headerBefore = await page.locator('#demo .studio-header').boundingBox()
