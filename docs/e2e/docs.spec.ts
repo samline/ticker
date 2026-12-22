@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { lastCopied, recordClipboard } from './clipboard'
 import { readFile } from 'node:fs/promises'
 
-test('every code block copies exact text and resets feedback', async ({ page, context }) => {
+test('every code block copies exact text and resets feedback', async ({ page }) => {
   await recordClipboard(page)
   await page.goto('getting-started/')
   const blocks = page.locator('ticker-docs-article pre'),
@@ -367,7 +367,6 @@ test('all documentation pages fit narrow and desktop layouts in both themes', as
 
 test('installation reuses accessible tabs with exact copying for each package manager and CDN', async ({
   page,
-  context,
 }) => {
   await recordClipboard(page)
   await page.goto('getting-started/')
@@ -474,7 +473,6 @@ test('changelog replaces migration and keeps the historical URL useful', async (
 
 test('HTML/CDN guide reuses file tabs with exact copying and keyboard navigation', async ({
   page,
-  context,
 }) => {
   await recordClipboard(page)
   await page.goto('guides/html-and-browser/')

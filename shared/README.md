@@ -26,9 +26,9 @@ DrawerStyles receives the installed vendor stylesheet from each consuming app, n
 
 ## Setup and checks
 
-From the repository root, install `npm ci --prefix shared`, then the apps' dependencies. Astro is a development dependency here so shared components have their own type environment. It does not add another runtime framework. Both apps' TypeScript checks include this source package; both formatter commands include it and use the root Prettier configuration. Tailwind scans `shared/components/` explicitly in both apps.
+From the repository root, run `pnpm install --frozen-lockfile` for the workspace. Astro is a development dependency here so shared components have their own type environment. It does not add another runtime framework. Both apps' TypeScript checks include this source package; both formatter commands include it and use the root Prettier configuration. Tailwind scans `shared/components/` explicitly in both apps.
 
-After a shared change, run both app checks/format checks, `npm run site:build`, `npm run site:test:browser`, and the landing browser suite. Check 320–1440, both themes, enlarged text, keyboard, no JavaScript and reduced motion. Inspect the original report visually; automated checks do not establish complete accessibility or visual quality.
+After a shared change, run both app checks/format checks, `bun run site:build`, `bun run site:test:browser`, and the landing browser suite. Check 320–1440, both themes, enlarged text, keyboard, no JavaScript and reduced motion. Inspect the original report visually; automated checks do not establish complete accessibility or visual quality.
 
 CI installs this package before checking either app. Keep its lockfile and the CI/deployment setup synchronized. Root npm packaging includes only dist/, package.json, README.md, LICENSE.md and CHANGELOG.md. The package files allowlist and .npmignore exclude all three site directories, source, tooling and agent memory. Verify the actual archive with test:package; website documentation and the downloadable skill stay on the website.
 

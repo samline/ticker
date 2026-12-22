@@ -7,18 +7,17 @@ Custom Astro 7 + Tailwind 4 documentation at `https://samline.github.io/ticker/d
 Use Node >=22.12.0 and npm. From the repository root:
 
 ```sh
-npm ci --prefix shared
-npm ci --prefix docs
-npm run docs:dev
-npm run docs:check
-npm --prefix docs run format:check
-npm run docs:build
-npm run docs:test:browser
-npm run site:build
-npm run site:test:browser
+pnpm install --frozen-lockfile
+bun run docs:dev
+bun run docs:check
+bun run --cwd docs format:check
+bun run docs:build
+bun run docs:test:browser
+bun run site:build
+bun run site:test:browser
 ```
 
-The browser suite uses Chromium; install it with `npm exec --prefix docs -- playwright install chromium` when necessary. Search is generated after `astro build`; use the built preview (`npm --prefix docs run preview`) to test it. An unbuilt dev server has no generated search index and displays a recoverable search message.
+The browser suite uses Chromium; install it with `pnpm --dir docs exec playwright install chromium` when necessary. Search is generated after `astro build`; use the built preview (`npm --prefix docs run preview`) to test it. An unbuilt dev server has no generated search index and displays a recoverable search message.
 
 ## Architecture
 
@@ -110,9 +109,7 @@ Site scripts use arrow functions and closure state, without classes or `this`. S
 
 Framework integrations now covers React, Vue, Svelte, Astro, Shopify and WordPress using the public DOM API. Shared FrameworkExamples and CmsExamples compose Tabs/CodeFiles; build-time source formatting preserves the shared highlighter and clipboard implementation. Compile and execute copied component sources rather than checking names alone. Run host tests with PACKAGE_FRAMEWORK_NODE_MODULES pointing to an isolated install of react/react-dom/vue/svelte/liquidjs, and PHP available on PATH. Liquid rendering and stubbed PHP enqueue/shortcode execution validate files and browser cleanup, not a live CMS installation.
 
-The 2026-10-20 integration pass passed docs:check with zero diagnostics, landing:check (17 Node tests), both app formatting checks, and the combined build/link audit (2,013 links across 42 pages). All 34 combined Docs browser tests passed, including the five compiled/copied framework and CMS tests, all-article metadata/accessibility in both themes and responsive title/navigation checks. Host tests used an isolated development install, not production framework dependencies. Shopify Liquid and stubbed WordPress PHP/asset execution do not claim a live merchant/CMS deployment.
-
-Drawer integration uses the published 5.1.2 root createDrawer API, native cloned content and owned-controller destruction. Native Drawer keeps focus, dismissal, gestures and locking; the site keeps its own ARIA state and lifecycle cleanup.
+Drawer integration uses the root createDrawer API from the version pinned in package.json, native cloned content and owned-controller destruction. Native Drawer keeps focus, dismissal, gestures and locking; the site keeps its own ARIA state and lifecycle cleanup.
 
 ## Current page visibility in documentation navigation
 
@@ -139,40 +136,19 @@ control after revealing the active link and repeats at 200% text.
 
 Connected navigation arrows and rail arrow keys use `itemsPerStep` (default 1) with smooth motion by default on both axes, measured by the package from direct sequence children excluding `aria-hidden="true"` decorations. Explicit `behavior: 'instant'` and reduced motion disable smoothing. Multi-item movement retains the first incoming item; positive pixel `step` overrides this behavior. Keep the live manual-navigation recipe, copied files, controller reference and public skill synchronized. Pixel seeking, pointer dragging and range input retain their existing contracts.
 
-Item navigation validation (2026-10-28): Docs check and formatting passed, with all 24 articles and 33 original sources retained. The combined browser run passed 30 tests and skipped five optional framework/CMS host fixtures; its changelog test initially rejected the new Unreleased heading, then passed after its source-heading expectation was updated. The combined artifact verified 2,030 links across 42 pages. The controller reference and TypeScript guide document item counts, pixel-step precedence and smooth defaults on both axes. No host deployment, package publication or performance measurement is claimed.
-
 Readable-area follow-up (2026-10-28): controller/styling guidance now covers CSS scroll-padding and wrapper borders; removal recipes show application keys, original DOM ids and current zero-based positions, with original-only scoping for prebuilt wrappers. All 31 combined Docs browser tests passed, with five optional host fixtures skipped. The site build verified 2,032 links across 42 pages. The Landing runtime verifies selective removal and clone synchronization; no package-specific remove API is added.
 
 Rapid same-direction connected-arrow clicks and rail keys accumulate at the pending destination. Reversals discard pending steps and calculate from the visible position; every retarget starts there without a positional jump and restarts duration. Project original item geometry at the pending destination without seeking the DOM, retaining signed travel across multiple cycles. Keep this policy inside the runtime, with no application queue or disabled controls. Pixel API seeks, range input, Home/End and existing cancellation commands replace/cancel pending steps. Test both axes, physical directions, RTL, grouping, cycle crossings, keyboard, reversals and cancellation.
-
-Release preparation — 2026-10-29: active CDN snippets and public skill now target 2.3.0; the changelog records its item-navigation API and behavior. Preserve historical 2.2.0 notes. A Git tag does not publish the package; verify npm/CDN availability before using externally hosted assets.
 
 ## Featured item reference
 
 The 2.4.0 featured API is documented in configuration, controller, styling and TypeScript references. It fixes at most one direct original outside the cloned track; multiple authored markers resolve to the first original, while explicit controller selection takes precedence. The documentation requires matching runtime/styles and distinguishes prepared releases from verified npm/CDN publication. The runtime owns identity/order restoration, focus reveal and clone exclusion; application examples own selection semantics and surfaces.
 
-Featured validation on 2026-10-29: Docs check passed without Astro diagnostics, with all 24 articles and 33 historical sources accounted for. The standalone browser suite passed 30 tests, skipping five optional CMS/framework host fixtures and the combined-only typography check. The combined suite passed 31 tests with the same five optional host fixtures skipped. Both include article metadata/accessibility, themes, enlarged text, no JavaScript, keyboard, copy and navigation. No live CMS/framework-host deployment or new PageSpeed measurement is claimed.
+The accessibility guide now distinguishes requested playback from automatic hover/focus/environmental pauses, explains click-to-focus and drag-release behavior, and documents opting out with pauseOnHover/pauseOnFocus or preserving intent with connected controls. Gallery feedback shows temporary pause causes separately from the manual Pause/Play action.
 
-The accessibility guide now distinguishes requested playback from automatic hover/focus/environmental pauses, explains click-to-focus and drag-release behavior, and documents opting out with pauseOnHover/pauseOnFocus or preserving intent with connected controls. Gallery feedback shows temporary pause causes separately from the manual Pause/Play action. The follow-up passed the 31-test combined Docs suite and 30-test standalone suite with their documented optional/combined-only skips.
+## Reading interval
 
-Release preparation for 2.4.0 (2026-10-29): configuration, controller, types, styling, accessibility, pinned assets and the public skill are synchronized. Accessibility explains inert copies, stable-key delegation to originals, temporary versus manual pauses and reserving feedback geometry to avoid lost pointer clicks. Both app checks/formatting passed; the final combined build audited 2,070 links across 42 pages. Combined Docs passed 31 browser tests with five optional host-fixture skips; standalone Docs passed 30 with six skips including its combined-only typography check. The final Landing suite passed all 87 tests and the package passed all 77 unit tests plus build/type/manifest checks. npm publication remains the maintainer’s separate action.
-
-## Reading interval — 2.5.0 preparation
-
-Controller and TypeScript references describe `resumeDelay`, its zero default,
-required preservePlayback, motion-completion event timing, environmental pauses
-and cancellation. The README and public skill show a 1,500ms interval; active
-CDN and CMS asset pins target 2.5.0. Historical since-version notes remain intact.
-This is an additive package capability rather than a change to default autoplay
-or a consumer-owned timer. npm publication remains the maintainer's action.
-
-2.5.0 local release validation (2026-10-30): combined Docs passed 31 tests with
-five optional host-fixture skips; standalone Docs passed 30 with six skips
-(including combined-only title typography). Both app checks/formatting passed;
-the site audit verified 2,076 links across 42 pages. All 92 Landing browser tests and
-87 package unit tests passed, along with coverage, typecheck, build and the
-actual npm manifest smoke test. npm latest remained 2.4.0 at registry inspection;
-2.5.0 publication remains pending. No new performance benchmark was collected.
+The controller and TypeScript references cover `resumeDelay`, playback preservation and cancellation.
 
 ## Drag inertia — 2.6.0
 

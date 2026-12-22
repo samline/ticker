@@ -1,45 +1,43 @@
 # Ticker landing: implementation and reuse guide
 
-This is the Astro 7 and Tailwind 4 landing for `@samline/ticker`. It is also a reference for building package websites with reusable Astro components, scoped behavior, translation catalogs, executable examples and a shared landing/documentation deployment.
+This is the Astro 7 and Tailwind 4 landing for `@samline/ticker`. Use [package-landing-docs](https://github.com/samline/package-landing-docs) as the canonical reference for shared components and behavior.
 
-Use this README as the implementation playbook and [AGENTS.md](AGENTS.md) as the maintenance contract. Exact dependency versions belong to `package.json` and `package-lock.json`; the current Node.js requirement is 22.12 or newer. This project started with `npm create astro@latest -- --template minimal`. It does not need a client framework or an Astro Tailwind integration: Tailwind runs through `@tailwindcss/vite`.
+Use this README as the implementation playbook and [AGENTS.md](AGENTS.md) as the maintenance contract. Exact dependency versions belong to `package.json` and `pnpm-lock.yaml`; the current Node.js requirement is 22.12 or newer. This project started with `npm create astro@latest -- --template minimal`. It does not need a client framework or an Astro Tailwind integration: Tailwind runs through `@tailwindcss/vite`.
 
 ## Run and verify
 
 From the repository root:
 
 ```sh
-npm ci --prefix shared
-npm ci --prefix landing
-npm run landing:dev
+pnpm install --frozen-lockfile
+bun run landing:dev
 ```
 
 Open `http://localhost:4321/ticker/`. Astro accepts both `/ticker` and `/ticker/` with `trailingSlash: 'ignore'` and a slashless routing base. The config explicitly keeps `import.meta.env.BASE_URL` slash-terminated for links and assets. Demo code uses the public `@samline/ticker` and `@samline/ticker/style.css` imports. Vite and TypeScript resolve those imports to this checkout during development, so library changes reach the demo without copying a built bundle; an external consumer installs the package normally.
 
 ```sh
-npm run landing:check
-npm --prefix landing run format:check
-npm run landing:build
-npm run landing:preview
+bun run landing:check
+bun run --cwd landing format:check
+bun run landing:build
+bun run landing:preview
 ```
 
 `landing:check` runs the interface-copy audit, Astro diagnostics and Node regression tests. `landing:build` creates `landing/dist/`, includes an existing documentation build when available and verifies production metadata, image dimensions, base paths and legacy redirects. An existing `docs/dist/` may be stale; build both sites for a release:
 
 ```sh
-npm ci --prefix docs
-npm run site:build
+bun run site:build
 ```
 
 For browser checks, build first:
 
 ```sh
-npm exec --prefix landing -- playwright install chromium
-npm --prefix landing run test:browser
+pnpm --dir landing exec playwright install chromium
+bun run --cwd landing test:browser
 ```
 
 The Playwright suite uses an isolated preview on port 4324 with `--ignore-lock`, avoiding Astro's agent-detected background mode and existing preview locks. Its base URL is currently `/ticker/`. Browser tests cover both themes, viewport changes from 320 to 1440 and back, breakpoint boundaries, enlarged root text, every demo tab, keyboard navigation, modal focus, repeated menu instances, disconnect/reconnect cleanup, reduced motion and navigation without JavaScript. Axe checks supplement these tests; they do not establish complete accessibility conformance.
 
-CI runs the maintained landing's formatting, source checks, build and browser suite. The suite has two Playwright projects, `examples` (examples.spec.ts, about half of its time) and `site` (everything else); locally `test:browser` runs both in one worker, while CI runs each project and the combined docs suite on parallel runners (`--project=examples`, `--project=site`). CI installs Chromium without `--with-deps`: the runner already has its libraries, and the apt step only added fallback fonts but once took ten minutes on a throttled Ubuntu mirror. Every CI job and browser install has a timeout so a stalled mirror fails fast. Format authored files with `npm --prefix landing run format`. Generated output, npm lockfiles, licensed brand assets and installed third-party skills are excluded from formatting.
+CI runs the maintained landing's formatting, source checks, build and browser suite. The suite has two Playwright projects, `examples` (examples.spec.ts, about half of its time) and `site` (everything else); locally `test:browser` runs both in one worker, while CI runs each project and the combined docs suite on parallel runners (`--project=examples`, `--project=site`). CI installs Chromium without `--with-deps`: the runner already has its libraries, and the apt step only added fallback fonts but once took ten minutes on a throttled Ubuntu mirror. Every CI job and browser install has a timeout so a stalled mirror fails fast. Format authored files with `bun run --cwd landing format`. Generated output, npm lockfiles, licensed brand assets and installed third-party skills are excluded from formatting.
 
 ## Architecture and ownership
 
@@ -177,7 +175,7 @@ Treat the package, catalogs, docs, generated metadata and examples as one releas
 | Domain/base path or docs layout                      | SITE_URL/default, Astro config, docs Astro config, BASE_URL links/assets, redirects, packaging, sitemap/robots, output checks, workflows and browser URLs                   |
 | Dependencies/tooling or skills                       | Relevant lockfiles, Node/browser baseline, CI commands, formatting exclusions, installed skill provenance and the instructions below                                        |
 
-Use targeted checks first, then the required build and relevant browser checks for the affected behavior. For an actual release, rebuild the package if measurements/examples depend on built output, remeasure size claims and run `npm run site:build`. Keep attribution and source records intact. Document real remaining limitations instead of claiming that automated checks prove everything.
+Use targeted checks first, then the required build and relevant browser checks for the affected behavior. For an actual release, rebuild the package if measurements/examples depend on built output, remeasure size claims and run `bun run site:build`. Keep attribution and source records intact. Document real remaining limitations instead of claiming that automated checks prove everything.
 
 ## Copy controls, persistent navigation and documentation journeys
 
@@ -262,120 +260,29 @@ CodeFiles composes the shared tabs and highlighted code frame for examples that 
 
 Titles share Heading and PageTitle rather than page-local font rules. Heading separates semantic level from the controlled display/section scale; PageTitle composes the eyebrow, title and description. Keep the approved Home Inter/Instrument Serif pairing, weight, tracking and spacing tokens. Editorial accent text is an explicit trailing part of the translated title (titleAccent in docs frontmatter); never infer the last word or split API identifiers. Keep the full title unchanged in metadata/search and verify compiled whitespace, both themes, responsive sizes and enlarged text. API identifiers and single-word headings can remain entirely in the primary font.
 
-## Performance validation — 2026-10-19
+## Performance validation
 
-Follow the root [PageSpeed performance contract](../AGENTS.md#pagespeed-performance-contract) for current targets, loading conventions, before/after measurement and publication verification. The records below are dated evidence, not a guarantee for future builds.
+Follow the root [PageSpeed performance contract](../AGENTS.md#pagespeed-performance-contract) for measurement conditions and accessibility targets. Measure the current release and keep dated results outside the repository.
 
-The local production preview was measured with Lighthouse 12.3.0 / Chromium 151, using default simulated throttling. The final mobile result is the median of three cold runs; desktop has one final run. These are local HTTP measurements, not a new published PageSpeed result or field data.
-
-| Metric            | Desktop | Mobile |
-| ----------------- | ------: | -----: |
-| Performance score |     100 |     99 |
-| FCP               |  0.37 s | 1.51 s |
-| LCP               |  0.51 s | 2.11 s |
-| Speed Index       |  0.61 s | 1.51 s |
-| CLS               |  0.0009 |      0 |
-| TBT               |    0 ms |   0 ms |
-
-Compared with the earlier local baseline, Home's external stylesheets fell from four (including Bunny) to one, font requests from six to three, and total recorded transfer from 210,085 to 164,903 bytes. The final HTML compresses to approximately 22 KiB gzip; the added inline CSS trades some cross-page reuse for fewer blocking requests. Larger common CSS remains external and cacheable. No font-service requests remain.
-
-The simulated mobile LCP increased from 1.61 s in the single earlier baseline to 2.11 s, while the unthrottled observed LCP decreased from 228 ms to 155 ms in the first final trace. These signals do not establish a mobile LCP improvement on the deployed site. Re-run PageSpeed on published HTTPS after deployment, compare multiple runs, and inspect the remaining stylesheet/font competition before making a stronger claim. Hosting cache TTLs remain unchanged; no fallback-font metric overrides were introduced because the reproduced large shifts came from control initialization.
-
-Validation passed: both Astro checks with zero diagnostics, both format checks, 16 landing Node tests, the combined build and link audit (1,880 links across 41 pages), 45 landing browser tests, 26 standalone docs browser tests and 27 combined browser tests. The standalone docs suite intentionally skips its one cross-site title check, which passes in the combined suite. The npm archive smoke test also passed. Home, Examples and Docs were reviewed in the browser; suites cover both themes, 320–1440 layouts, enlarged text, exact copying, no JavaScript, accessibility and delayed-control initialization.
-
-Examples shares Home’s centered opening, HeroBackdrop, narrow title container and medium demo width. Its compact jump index precedes numbered SectionHeading recipe blocks with Home’s section spacing; code stays in the shared native disclosure. Keep the halo’s containing section tall enough for its gradient to fade naturally. Recipe anchors align the heading group (including its eyebrow) 2.5rem below the sticky header.
-
-Each recipe section owns its top divider; code disclosures have no bottom border, leaving a single separator between examples. Vertical padding is 2.5rem per side (2rem below 48rem), so adjacent recipes do not accumulate the former 10rem desktop gap.
-
-Reveal anticipates viewport entry by 64 CSS pixels, regardless of content height (threshold 0), and uses the shared 600ms duration with ease-ui so the fade remains visible. Use the first IntersectionObserver geometry snapshot to arm only offscreen blocks; do not synchronously measure each block during mounting. Preserve immediate initial-viewport content, reduced-motion/no-JavaScript readability and observer cleanup.
-
-### Follow-up after the gallery and Reveal changes
-
-The centered gallery opening, numbered recipe headings, compact index and earlier reveal timing were retained. The code-transfer review found 96 duplicate clipboard source attributes in the gallery. CodeFrame now emits its highlighted source once, and shared CopyButton reads that rendered code at click time. Explicit text remains supported for installation commands; Docs Article only frames native highlighted blocks instead of caching another clipboard string.
-
-With the same gallery design and recipes, this reduced generated HTML from 5,561,837 to 5,106,034 bytes, and gzip size from 378,220 to 277,281 bytes (26.7% less). Home also dropped from 22,184 to 21,924 gzip bytes. These are build measurements using Node's default gzip compression, not assumed production transfer sizes. Keep the exact-copy and runnable-file browser checks when changing this boundary.
-
-One cold mobile Lighthouse run before and after the copy-source change (same local preview, Lighthouse 12.3.0 / Chromium 151, default simulated throttling) gave:
-
-| Examples metric   | Before |  After |
-| ----------------- | -----: | -----: |
-| Performance score |     84 |     89 |
-| FCP               | 3.16 s | 2.71 s |
-| LCP               | 3.53 s | 3.16 s |
-| TBT               |   0 ms |   0 ms |
-
-Home remained at 99 with CLS 0. This is a local comparison of one run per configuration, not a production PageSpeed result or a claim that the remaining gallery LCP is fully optimized. Published HTTPS measurement is still required. All 100 post-change browser checks passed (47 landing, 26 standalone docs, 27 combined), alongside both app checks and format checks, the combined build/link audit (1,882 links) and npm archive smoke test. The standalone docs suite's single cross-site skip remains covered by the combined suite.
-
-Recipe generation lives in `src/lib/recipes/`: markup, styles, direct controller behavior and file assembly are separate modules. ExampleRecipe only composes the preview and shared file viewer. ExamplePreview owns application content edits; TickerDemo owns controller setup/cleanup. `src/lib/demo-controller.ts` associates each demo root with its actual package controller, and `speed-control.ts` synchronizes the native range presentation. Persisted pagehide preserves copied examples for back/forward restoration; a non-persisted departure releases their listeners/controllers.
-
-## October 19 maintenance review
-
-The site now consumes Ticker through its public imports and original stylesheet. Removed all site classes/this, the copied runtime CSS, measurement rewriting and application command-event forwarding. Component setup is functional with explicit cleanup; a single shared observer handles inserted, removed and reinserted roots. ExampleRecipe is presentation, while src/lib/recipes owns the build-time file generator. Complete examples and Astro source keep blank lines between HTML, script and style, and their code is formatted with Prettier.
-
-The source/reference audit found no additional unreferenced maintained components/helpers or empty maintained directories. Keep the social-image TTF fonts, shared WOFF2 assets/licenses, public route compatibility and the existing tests: they are active build/runtime/browser checks, not abandoned fixtures. The root .gitignore replaces redundant app ignore lists and excludes generated reports/caches/archives and environment files; npm packaging excludes the entire site and every development/test source. This review reduces duplication and ownership confusion; it does not establish a measured performance improvement. See the dated root AGENTS audit for evidence and validation results.
-
-### Published PageSpeed follow-up — 2026-10-19
-
-The published `jszyvpap9c` report recorded 97 mobile / 100 desktop performance, with accessibility, best practices and SEO at 100. Mobile FCP was 1.4 s, LCP 1.7 s, TBT 10 ms, CLS 0 and Speed Index 4.4 s. There were no field data. Its remaining blocking CSS, forced Reveal layout and initial tab transitions motivated this follow-up.
-
-Reveal now uses the first IntersectionObserver geometry snapshot to arm offscreen blocks without synchronous per-block measurements. Initial viewport content remains visible; the 64px early entry, 600ms fade and cleanup are retained. Tabs finishes its initial selection before becoming interactive, and only hover/focus enables color/background-color transitions. Reduced motion disables those transitions.
-
-The shared stylesheet threshold increased from 18 to 40 KiB after comparing three cold local mobile runs per configuration (Lighthouse 12.3.0 / Chromium 151, default simulated throttling). Home and Examples now have zero external stylesheets; the larger Docs stylesheet remains external. Home HTML increased from 19,842 to 27,416 gzip bytes; Examples from 275,978 to 283,706. These gzip measurements describe generated files, not production transfer sizes.
-
-| Local mobile median |  Before |   After |
-| ------------------- | ------: | ------: |
-| Performance score   |      96 |      98 |
-| FCP                 |  1.89 s |  1.73 s |
-| LCP                 |  2.41 s |  2.26 s |
-| Speed Index         |  1.89 s |  1.73 s |
-| TBT                 |    0 ms |    0 ms |
-| CLS                 | 0.00002 | 0.00002 |
-
-The local Speed Index does not reproduce the published 4.4 s. Lighthouse's local animation diagnostic also failed internally in both configurations (`RootCauses` / `frame_sequence`); browser regression checks verify initial tab transitions separately. Do not claim that a new production score or all trace diagnostics have been verified. Keep the approved 4.8-second HeroBackdrop entrance and remeasure published HTTPS before making further visual changes. Cache TTLs are unchanged.
-
-Validation passed: both Astro checks with zero diagnostics, 17 landing Node checks, both format checks, the combined build/link audit (1,882 links / 41 pages), 50 landing browser tests, 26 standalone Docs browser tests and 27 combined browser tests. The standalone cross-site title check remains intentionally skipped and is covered by the combined suite. Home, Examples and Docs were reviewed in the browser beside their shared design; automated suites cover both themes, 320–1440 layouts, enlarged text, no JavaScript, keyboard navigation, exact copying and runnable examples. The loading regression also checks that tab feedback becomes instantaneous with reduced motion.
-
-Drawer integration uses the published 5.1.2 root createDrawer API, native cloned content and owned-controller destruction. Native Drawer keeps focus, dismissal, gestures and locking; the site keeps its own ARIA state and lifecycle cleanup.
-
-Connected navigation arrows and rail arrow keys use `itemsPerStep` (default 1) with smooth motion by default on both axes, measured by the package from direct sequence children excluding `aria-hidden="true"` decorations. Explicit `behavior: 'instant'` and reduced motion disable smoothing. Multi-item movement retains the first incoming item; positive pixel `step` overrides this behavior. Keep the live manual-navigation recipe, copied files, controller reference and public skill synchronized. Pixel seeking, pointer dragging and range input retain their existing contracts.
-
-### Item navigation validation — 2026-10-28
+## Item navigation
 
 Item arrows now default to smooth, geometry-based steps on both axes. `itemsPerStep` defaults to one and larger groups stop before clipping the first incoming item. Direct source children are measured at command time; `aria-hidden="true"` decorations are skipped. The package retains the source item root when enhancing unmarked markup, so a generated content wrapper does not collapse the sequence into one item. Positive pixel `step` retains its override and instant default.
-
-Validation: typecheck, all 50 package tests, package build/archive smoke test, both Astro checks, 17 landing Node tests and all format checks passed. The combined build verified 2,030 links across 42 pages. All 30 runtime browser tests passed. The full landing run passed 66 tests and encountered a menu 404 while the artifact was being rebuilt; that remaining test passed in an isolated rerun after the build. All copied CDN/ESM complete and split recipes executed successfully. Home, Examples and the controller reference were inspected in the browser; responsive, enlarged-text, both-theme, no-JavaScript and reduced-motion suites passed. No version bump, publication or performance benchmark was performed.
 
 ### Readable-area correction — 2026-10-28
 
 A manual step previously aligned the incoming link to the outer frame edge, leaving its final characters under the decorative fade. The package now excludes wrapper borders and honors CSS scroll-padding; TickerDemo shares one fade-width value with its horizontal scroll-padding and clears the inset for vertical content. A regression against the real gallery failed before this correction and checks whole incoming links outside both overlays in light/dark themes at 320, 672 and 1440 pixels and enlarged text where items fit. Tests wait for font/resize measurements before issuing navigation commands, preserving the existing cancellation contract during geometry changes.
 
-All 54 selected browser tests passed (Examples, runtime, loading and responsive), including all complete/split CDN/ESM recipes, asymmetric and percentage insets, both vertical directions, RTL and removal by stable key/current item position with clone synchronization. Package typecheck, 50 unit tests, build and archive smoke test passed; Landing check retained 17 Node tests. Both app checks and formatting passed. The combined build verified 2,032 links across 42 pages. The local browser IIFE is 41,715 bytes (9,696 gzip bytes, approximately 9.5 KiB); CSS is 2,976 bytes (743 gzip bytes, approximately 0.7 KiB), measured from the current tsup output with Python gzip. FAQ size copy now describes this local build. These asset sizes are not a performance benchmark or production score. No version bump or publication occurred.
-
 The dynamic feed now exposes a current-position selector and removal action beside stable-key selection. UI positions start at 1; copied JavaScript uses current zero-based item indexes through application-owned removeById/removeAt helpers. Both paths edit only originals, refresh copies and update/disable controls after changes. The first available position is selected on initialization and after recovery from an empty feed.
-
-Commit validation for selective-removal controls (2026-10-28): the full Landing browser run passed 72 of 74 cases; its two new positional-removal assertions used an ambiguous numeric label/value string. After selecting the numeric value explicitly and fixing the initially blank position selector, all three targeted gallery/copy/layout checks passed against the rebuilt final artifact. Both CDN and ESM complete/split scripts execute removal by key and current position. The combined Docs suite passed 31 tests with five optional host-fixture skips. Landing check retained zero Astro diagnostics and 17 Node tests; formatting passed and the final combined artifact audited 2,034 links across 42 pages. Package version remains 2.2.0; changes stay under Unreleased without an npm publication or release tag.
 
 ### Rapid navigation — 2026-10-29
 
 Rapid same-direction connected-arrow clicks and rail keys accumulate at the pending destination. Reversals discard pending steps and calculate from the visible position; every retarget starts there without a positional jump and restarts duration. Project original item geometry at the pending destination without seeking the DOM, retaining signed travel across multiple cycles. Keep this policy inside the runtime, with no application queue or disabled controls. Pixel API seeks, range input, Home/End and existing cancellation commands replace/cancel pending steps. Test both axes, physical directions, RTL, grouping, cycle crossings, keyboard, reversals and cancellation.
 
-The local browser IIFE now measures 42,354 bytes raw / 9,866 bytes gzip (approximately 9.6 KiB), with unchanged CSS at 2,976 bytes raw / 743 bytes gzip. FAQ copy reflects this build; these sizes are not a performance benchmark. Version remains 2.2.0 and release notes stay under Unreleased.
-
-Validation: all 70 package tests and configured coverage thresholds passed (88.82% lines, 81.63% functions, 84.64% statements, 74.84% branches), with typecheck, package build and npm archive smoke test. Both Astro checks passed with zero diagnostics; Landing retained 17 Node tests and all formatting checks passed. The combined build verified 2,034 links across 42 pages. All 79 Landing browser tests passed; the combined Docs suite passed 31 tests with five optional host-fixture skips. The runtime suite includes five rapid-click/keyboard cases covering both physical directions, vertical axes, RTL, groups, cycle crossings, continuity and reversal, plus unit cancellation/completion tests. In the real gallery, five rapid horizontal clicks reached the same position as five separated clicks (390.46875px); vertical bursts also matched their five-step result across a full cycle. Home and Examples were reviewed together. No version bump, npm publication or performance benchmark was performed.
-
-### 2.3.0 release preparation — 2026-10-29
-
-Active installation snippets, generated recipes, site metadata, WordPress asset versions and the downloadable skill target 2.3.0. Root CHANGELOG.md records the new item-step option, smooth defaults, readable-area measurements and rapid-click policy under that release. Earlier 2.2.0 validation notes above remain historical. Git commit/tag publication is separate from npm publication; the registry reported 2.2.0 before this preparation.
-
-Release validation: prepublishOnly passed all 70 package tests, configured coverage thresholds, typecheck, build, npm archive smoke test and dry-run manifest (46 files). The existing binary Bun lockfile remained valid with frozen installation. Both app checks and all formatting checks passed, including 17 Landing Node tests. The combined build audited 2,038 links across 42 pages. Both selected gallery tests passed, executing all complete/split CDN/ESM recipes and checking responsive metadata/layouts in both themes. The combined Docs suite passed 31 tests with five optional host-fixture skips. No runtime implementation changed in the version commit and no npm publication or new performance benchmark was performed.
-
-## Featured recipes — 2.4.0
+## Featured recipes
 
 The gallery appends selected-category and centered-logo examples to the original recipes. Both use the actual TickerDemo; category selection calls setFeatured() through the retained controller, while BrandLogo forwards the direct item's marker. The package owns the overlay, cloning, measurements and focus reveal. Application components own native controls, selection ARIA and item surfaces.
 
 All HTML recipes share the pinned release CDN path; Package / ESM uses the matching package. Verify npm/CDN publication separately from a Git tag, or use a matching local build. Complete and split files share the existing generator and execution tests. The featured menu enables interactiveClones and maps stable category keys to originals before selection, so every visible copy responds.
-
-Validation on 2026-10-29: all 76 package unit tests passed with coverage thresholds met (90.39% lines, 84.93% functions, 77.71% branches and 86.50% statements); package build, TypeScript and actual npm manifest smoke checks passed. Landing check passed with zero Astro diagnostics and 17 Node tests; all 84 Landing browser tests passed. Complete and split copied recipes execute in both HTML and ESM modes, including featured selection and lifecycle cleanup. The browser review inspected Home, Examples and Docs plus both featured previews in light/dark themes; regressions cover 320–1440, enlarged text, no JavaScript, RTL, both axes, reduced motion, focus across cycle boundaries and focus after refresh/resize. The final combined build verified 2,059 links across 42 pages. No new PageSpeed/performance measurement or package publication was performed.
 
 Featured follow-up: both previews now enable navigation and resume-after-drag, disable hover pause for the selection use case, and expose position plus horizontal/vertical controls. The category preview pairs its selected button with associated content; the principal partner uses a labeled card. TickerDemo and copied recipes explain focus/hover pauses independently of the manual Pause/Play action. Keep application update-status hooks separate from playback-status hooks. Keyboard focus remains an automatic pause; pointer selection must not overwrite manual intent.
 
@@ -385,7 +292,7 @@ Release preparation for 2.4.0 (2026-10-29): browser IIFE 48,440 bytes raw / 11,3
 
 Final 2.4.0 validation (2026-10-29): all 77 package tests passed (91.11% lines, 85.54% functions, 79.02% branches, 87.15% statements), along with type checking, build and the actual npm manifest smoke test. Both app checks and formatting checks passed. All 87 Landing browser tests passed, including complete/split HTML/CDN and ESM execution, pointer selection of visible repeated categories on both axes, focus-to-Pause clicking and preserved playback intent. Combined Docs passed 31 tests with five optional host-fixture skips; standalone Docs passed 30 with six skips (the five host fixtures and combined-only typography check). The final site audit verified 2,070 links across 42 pages. Manual in-app browser checks confirmed that clicking a repeated category during autoplay selects its original and keeps playing. Playback feedback reserves its wrapped height so blur does not move controls between pointer down and pointer up. No new performance benchmark or npm publication was performed.
 
-## Reading interval — 2.5.0 preparation
+## Reading interval
 
 The manual-navigation preview and generated complete/split files opt into
 `resumeDelay: 1500` with preserved playback. The package holds the final card
@@ -393,29 +300,13 @@ for 1.5 seconds after seeking, replaces the wait on each new command and keeps
 manual pause effective. Other recipes retain the zero default. TickerDemo
 passes this through navigationResumeDelay; the application owns no timer.
 A preview regression and complete/split CDN/ESM execution check verify the
-stationary interval and subsequent autoplay. This prepares 2.5.0; npm/CDN
-publication remains a separate maintainer action.
+stationary interval and subsequent autoplay.
 
-2.5.0 local release validation (2026-10-30): all 92 Landing browser tests passed,
-including exact complete/split copies, the reading interval preview, four-axis
-runtime waits, rapid clicks/reversals, manual pause, themes, responsive/enlarged
-text, no-JavaScript, keyboard and lifecycle checks. The package passed all 87
-unit tests, coverage thresholds, typecheck, build and its 46-file npm-manifest
-smoke test. Both app checks/formatting and the 2,076-link/42-page combined build
-passed. Combined Docs: 31 passed / 5 optional skips; standalone: 30 passed / 6 skips.
-Browser IIFE: 49,119 bytes raw / 11,514 bytes gzip (11.2 KiB); CSS: 4,166 / 929 bytes.
-These are local transfer sizes, not a performance benchmark. npm latest was
-verified as 2.4.0; 2.5.0 still requires the maintainer's publication.
-
-## Drag inertia — 2.6.0
+## Drag inertia
 
 The drag-playback example enables `inertia` with `resumeAfterDrag`: TickerDemo maps `data-inertia` to the public option and the generated complete/split Package / ESM and HTML / CDN recipes include it through the row options. Runtime browser tests cover opt-in behavior, a 1200 px/s flick (250–600 px, under 1.5 s), continuity across the period, vertical and RTL, pointercancel, reduced motion and resume-after-glide. Version 2.6.0 ships this behavior.
 
-## Runtime audit — 3.0.0 (2026-11-05)
-
-Browser IIFE: 55,688 bytes raw / 12,983 bytes gzip (12.7 KiB); CSS: 4,353 / 966 bytes (0.9 KiB), measured from the local tsup build with gzip. FAQ copy reflects this build; these are not performance measurements. Copied recipes and CDN snippets pin 3.0.0, which requires the maintainer's npm publication (npm latest was 2.6.0 at the time of the audit).
-
-## Shared identity convention — 2026-11-06
+## Shared identity convention
 
 The canonical convention lives in the template's .agents/identity.md. Runtime
 READMEs share section order, manager installation blocks, API/entrypoint and
