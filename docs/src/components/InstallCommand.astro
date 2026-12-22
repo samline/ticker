@@ -1,0 +1,35 @@
+---
+import type { ComponentProps } from 'astro/types'
+import CodeFrame from '../../../shared/components/CodeFrame.astro'
+import TabPanel from '../../../shared/components/TabPanel.astro'
+import { getI18n } from '../i18n/utils'
+interface Props {
+  id: string
+  label: string
+  language: NonNullable<ComponentProps<typeof CodeFrame>['language']>
+  code: string
+}
+const { id, label, language, code } = Astro.props
+const t = getI18n(Astro)
+---
+
+{/* Render the frame on the server: Article adds it to Markdown fences only after its script runs. */}
+<TabPanel id={id} anchor={id} label={label} class="install-command">
+  <CodeFrame
+    size="comfortable"
+    label={String(language)}
+    language={language}
+    text={code}
+    copyLabel={t.copy.aria}
+  />
+</TabPanel>
+
+<style>
+  /* Keep the first command in place while Tabs loads. Without scripts every
+     command still needs its own package-manager label. */
+  @media (scripting: enabled) {
+    :global(.install-command > .fallback-label) {
+      display: none;
+    }
+  }
+</style>

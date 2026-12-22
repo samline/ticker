@@ -10,6 +10,7 @@ description: 'Install @samline/ticker, enhance existing HTML, and manage one tic
 
 import Tabs from '../../../../shared/components/Tabs.astro'
 import TabPanel from '../../../../shared/components/TabPanel.astro'
+import InstallCommand from '../../components/InstallCommand.astro'
 import CardGrid from '../../../../shared/components/CardGrid.astro'
 import LinkCard from '../../../../shared/components/LinkCard.astro'
 import Callout from '../../../../shared/components/Callout.astro'
@@ -34,46 +35,41 @@ Both return the same controller. “Global” means the `window.Ticker` object c
 
 <Tabs id="docs-install" label={controls.tabs.installation} items={controls.tabs.installItems}>
 
-<TabPanel id="npm" anchor="npm" label={controls.tabs.installItems[0].label}>
+<InstallCommand
+  id="npm"
+  label={controls.tabs.installItems[0].label}
+  language="bash"
+  code={`npm install @samline/ticker`}
+/>
 
-```bash
-npm install @samline/ticker
-```
+<InstallCommand
+  id="pnpm"
+  label={controls.tabs.installItems[1].label}
+  language="bash"
+  code={`pnpm add @samline/ticker`}
+/>
 
-</TabPanel>
+<InstallCommand
+  id="yarn"
+  label={controls.tabs.installItems[2].label}
+  language="bash"
+  code={`yarn add @samline/ticker`}
+/>
 
-<TabPanel id="pnpm" anchor="pnpm" label={controls.tabs.installItems[1].label}>
+<InstallCommand
+  id="bun"
+  label={controls.tabs.installItems[3].label}
+  language="bash"
+  code={`bun add @samline/ticker`}
+/>
 
-```bash
-pnpm add @samline/ticker
-```
-
-</TabPanel>
-
-<TabPanel id="yarn" anchor="yarn" label={controls.tabs.installItems[2].label}>
-
-```bash
-yarn add @samline/ticker
-```
-
-</TabPanel>
-
-<TabPanel id="bun" anchor="bun" label={controls.tabs.installItems[3].label}>
-
-```bash
-bun add @samline/ticker
-```
-
-</TabPanel>
-
-<TabPanel id="cdn" anchor="cdn" label={controls.tabs.installItems[4].label}>
-
-```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.2/dist/style.css" />
-<script src="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.2/dist/browser/ticker.global.js"></script>
-```
-
-</TabPanel>
+<InstallCommand
+  id="cdn"
+  label={controls.tabs.installItems[4].label}
+  language="html"
+  code={`<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.2/dist/style.css" />
+<script src="https://cdn.jsdelivr.net/npm/@samline/ticker@4.0.2/dist/browser/ticker.global.js"></script>`}
+/>
 
 </Tabs>
 
