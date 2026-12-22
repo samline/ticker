@@ -19,6 +19,7 @@ allowBuilds:
 # (GHSA-g7r4-m6w7-qqqr); the website toolchain needs current nanoid, postcss
 # and Vite.
 overrides:
+  parse5: 8.1.1
   css-what: 8.1.0
   esbuild: ^0.28.1
   nanoid: ^3.3.18
