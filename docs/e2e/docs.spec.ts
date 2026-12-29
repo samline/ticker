@@ -499,6 +499,7 @@ for (const control of ['menu', 'search']) {
     const trigger = page.locator(`${root} > button`)
     await trigger.click()
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('html')).toHaveAttribute('data-scroll-lock-state', 'locked')
     await page.evaluate(selector => {
       const root = document.querySelector(selector)!
       const parent = root.parentNode!,
@@ -507,6 +508,7 @@ for (const control of ['menu', 'search']) {
       parent.insertBefore(root, next)
     }, root)
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator('html')).not.toHaveAttribute('data-scroll-lock-state')
     expect(await page.evaluate(() => getComputedStyle(document.body).position)).not.toBe('fixed')
     await trigger.click()
     await expect(page.getByRole('dialog')).toBeVisible()

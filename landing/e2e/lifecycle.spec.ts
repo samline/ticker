@@ -45,6 +45,7 @@ test('remounting an open mobile menu resets its accessible state and releases th
   const trigger = page.locator('[data-menu-trigger]')
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('html')).toHaveAttribute('data-scroll-lock-state', 'locked')
   await page.evaluate(() => {
     const root = document.querySelector('ticker-mobile-menu')!
     const parent = root.parentNode!,
@@ -53,6 +54,7 @@ test('remounting an open mobile menu resets its accessible state and releases th
     parent.insertBefore(root, next)
   })
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('html')).not.toHaveAttribute('data-scroll-lock-state')
   expect(await page.evaluate(() => getComputedStyle(document.body).position)).not.toBe('fixed')
   await trigger.click()
   await expect(page.getByRole('dialog')).toBeVisible()
