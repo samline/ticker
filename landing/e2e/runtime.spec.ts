@@ -602,8 +602,12 @@ const flick = async (page: Page, end: 'up' | 'cancel' = 'up', axis: 'x' | 'y' = 
       : ([box.x + 20, box.y + 60 - travel] as const)
   await page.mouse.move(...at(0))
   await page.mouse.down()
-  for (let step = 1; step <= 6; step += 1)
-    await page.mouse.move(...at(step * (axis === 'x' ? 18 : 9)))
+  // Cover the same 108px in fewer horizontal moves so a 60 Hz browser
+  // still reaches the 1200px/s cap even when the runner drops a frame.
+  const steps = axis === 'x' ? 3 : 6
+  const distance = axis === 'x' ? 108 : 54
+  for (let step = 1; step <= steps; step += 1)
+    await page.mouse.move(...at((step * distance) / steps))
   if (end === 'cancel')
     await page.locator('.ticker-wrapper').dispatchEvent('pointercancel', { pointerId: 1 })
   else await page.mouse.up()

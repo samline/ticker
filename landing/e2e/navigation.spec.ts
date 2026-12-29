@@ -50,9 +50,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect
         .poll(() => dialog.evaluate(element => element.contains(document.activeElement)))
         .toBe(true)
-      await expect
-        .poll(() => page.locator('body').evaluate(element => getComputedStyle(element).overflow))
-        .toBe('hidden')
+      await expect(page.locator('html')).toHaveAttribute('data-scroll-lock-state', 'locked')
       await page.waitForTimeout(550)
       expect(
         await dialog.evaluate(element => {
@@ -85,9 +83,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(trigger).toBeHidden()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect
-      .poll(() => page.locator('body').evaluate(element => getComputedStyle(element).overflow))
-      .not.toBe('hidden')
+    await expect(page.locator('html')).not.toHaveAttribute('data-scroll-lock-state')
     await page.setViewportSize({ width: 320, height: 800 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await trigger.click()
@@ -145,9 +141,7 @@ test('repeated menu instances have separate controllers and clean up on reconnec
     parent.append(menu)
   })
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(
-    await page.locator('body').evaluate(element => getComputedStyle(element).overflow)
-  ).not.toBe('hidden')
+  await expect(page.locator('html')).not.toHaveAttribute('data-scroll-lock-state')
   await menus.nth(1).locator('[data-menu-trigger]').click()
   await expect(menus.nth(1).getByRole('dialog')).toHaveCount(1)
   await page.keyboard.press('Escape')
@@ -218,9 +212,7 @@ test('opening and dismissing the mobile drawer preserves page scroll', async ({ 
       else await page.locator('.mobile-menu-overlay').click({ position: { x: 5, y: 100 } })
       await expect(page.locator('.mobile-menu-panel')).toHaveCount(0)
       await expect(trigger).toBeFocused()
-      await expect
-        .poll(() => page.locator('body').evaluate(element => getComputedStyle(element).overflow))
-        .not.toBe('hidden')
+      await expect(page.locator('html')).not.toHaveAttribute('data-scroll-lock-state')
       expect(Math.abs((await top()) - beforeTop)).toBeLessThanOrEqual(1)
       expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0)
     }
